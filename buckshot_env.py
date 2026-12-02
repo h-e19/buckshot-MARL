@@ -3,6 +3,15 @@
 Rules follow the decompiled multiplayer scripts (buckshot_src/multiplayer/scripts):
 MP_RoundManager, MP_GameStateManager, MP_ShotgunInteraction, MP_ItemInteraction.
 One episode = one round: last player standing wins.
+
+Everything an agent sees or targets is seat-relative: offset 0 is the acting
+player, offset 1 the next seat clockwise, and so on. One network can therefore
+play any seat.
+
+The table always has 4 seats, so observation and action sizes never change.
+With 2 or 3 players the extra seats are empty: HP 0, starting HP 0, no items,
+never take a turn, and every action aimed at them is masked. To the network
+they look like players who are already out (hp_start 0 tells them apart).
 """
 import random
 
@@ -19,30 +28,38 @@ HP_RANGE = {2: (3, 4), 3: (4, 5), 4: (3, 5)}
 ITEM_RANGE = {2: (2, 4), 3: (3, 5), 4: (3, 4)}
 INV_SIZE = 8
 MAX_SHELLS = 8
+SEATS = 4  # fixed table size; fewer players leave seats empty
 UNTARGETED = [SAW, GLASS, CIGS, BEER, PHONE, INVERT, REMOTE]
 STEALABLE = [k for k in range(N_ITEMS) if k not in (ADREN, JAMMER)]  # jammer has its own steal actions
+PER_PLAYER_OBS = 4 + N_ITEMS  # hp, hp_start, jammed, phones used this load, item counts
+
+
+def rank_reward(rank, n):
+    """Linear in finishing place: 1st -> +1, last -> -1 (sums to zero over a game)."""
+    return 1.0 - 2.0 * (rank - 1) / (n - 1)
 
 
 class BuckshotMPEnv(AECEnv):
-    metadata = {"name": "buckshot_mp_v0", "render_modes": ["ansi"], "is_parallelizable": False}
+    metadata = {"name": "buckshot_mp_v2", "render_modes": ["ansi"], "is_parallelizable": False}
 
     def __init__(self, n_players=4, max_steps=500, render_mode=None):
-        assert 2 <= n_players <= 4
-        self.N = n_players
+        assert 2 <= n_players <= SEATS
+        self.N = n_players  # real players: drives HP, items, remote and rewards
         self.max_steps = max_steps
         self.render_mode = render_mode
-        self.possible_agents = [f"p{i}" for i in range(self.N)]
+        self.seats = [f"p{i}" for i in range(SEATS)]
+        self.possible_agents = self.seats[:self.N]  # seats N.. stay empty
 
-        # action layout
-        self.A_SHOOT = 0                                  # N: shoot player i
-        self.A_ITEM = self.A_SHOOT + self.N               # 7: untargeted items
-        self.A_JAM = self.A_ITEM + len(UNTARGETED)        # N: own jammer on player i
-        self.A_STEAL = self.A_JAM + self.N                # 7: steal + use item k (not jammer/adrenaline)
-        self.A_STEAL_JAM = self.A_STEAL + len(STEALABLE)  # N: steal jammer, use it on player i
-        self.n_actions = self.A_STEAL_JAM + self.N
+        # action layout (all targets are seat offsets from the acting player)
+        O = SEATS - 1                                     # number of other seats
+        self.A_SHOOT = 0                                  # 4: shoot offset 0..3 (0 = self)
+        self.A_ITEM = self.A_SHOOT + SEATS                # 7: untargeted items
+        self.A_JAM = self.A_ITEM + len(UNTARGETED)        # 3: own jammer on offset 1..3
+        self.A_STEAL = self.A_JAM + O                     # 21: steal item k from offset j, use it
+        self.A_STEAL_JAM = self.A_STEAL + O * len(STEALABLE)  # 9: steal jammer from j, jam t
+        self.n_actions = self.A_STEAL_JAM + O * O         # 44
 
-        # per player (self first): hp, hp_start, jammed, 9 item counts
-        obs_len = self.N * (3 + N_ITEMS) + 5 + MAX_SHELLS
+        obs_len = SEATS * PER_PLAYER_OBS + 5 + MAX_SHELLS  # 65
         self.action_spaces = {a: spaces.Discrete(self.n_actions) for a in self.possible_agents}
         self.observation_spaces = {
             a: spaces.Dict({
@@ -58,6 +75,27 @@ class BuckshotMPEnv(AECEnv):
     def action_space(self, agent):
         return self.action_spaces[agent]
 
+    # ----------------------------------------------------------- seat offsets
+    def _rel(self, a, off):
+        """The player `off` seats clockwise from `a`."""
+        return self.seats[(self.seats.index(a) + off) % SEATS]
+
+    def decode(self, action):
+        """Human-readable meaning of an action index (seat offsets, '+1' = next seat CW)."""
+        O = SEATS - 1
+        if action < self.A_ITEM:
+            off = action - self.A_SHOOT
+            return "shoot self" if off == 0 else f"shoot +{off}"
+        if action < self.A_JAM:
+            return f"use {ITEM_NAMES[UNTARGETED[action - self.A_ITEM]]}"
+        if action < self.A_STEAL:
+            return f"jam +{action - self.A_JAM + 1}"
+        if action < self.A_STEAL_JAM:
+            j, k = divmod(action - self.A_STEAL, len(STEALABLE))
+            return f"steal {ITEM_NAMES[STEALABLE[k]]} from +{j + 1}"
+        j, t = divmod(action - self.A_STEAL_JAM, O)
+        return f"steal jammer from +{j + 1}, jam +{t + 1}"
+
     # ------------------------------------------------------------------ reset
     def reset(self, seed=None, options=None):
         self.rng = random.Random(seed)
@@ -67,11 +105,10 @@ class BuckshotMPEnv(AECEnv):
         self.agents = self.possible_agents[:]
         lo, hi = HP_RANGE[self.N]
         start = self.rng.randint(lo, hi)
-        self.hp = {a: start for a in self.agents}
-        self.hp_start = dict(self.hp)  # cigarettes cap at round-start HP
-        self.inv = {a: np.zeros(N_ITEMS, int) for a in self.agents}
-        self.jammed = {a: False for a in self.agents}
-        self.jam_checked = {a: False for a in self.agents}
+        self.hp = {s: start if s in self.agents else 0 for s in self.seats}
+        self.hp_start = dict(self.hp)  # cigarettes cap at round-start HP; 0 marks an empty seat
+        self.inv = {s: np.zeros(N_ITEMS, int) for s in self.seats}
+        self.jammed = {s: False for s in self.seats}  # True only while the skip is still pending
         self.direction = +1  # +1 = CW, -1 = CCW
         self.steps = 0
         self._load_shells()
@@ -92,29 +129,32 @@ class BuckshotMPEnv(AECEnv):
             return
         self._clear_rewards()
         if not self._mask(a)[action]:
-            raise ValueError(f"illegal action {action} for {a}")
+            raise ValueError(f"illegal action {action} ({self.decode(action)}) for {a}")
         self.steps += 1
 
+        O = SEATS - 1
         keep_turn = True
         if action < self.A_ITEM:
-            keep_turn = self._shoot(a, self.possible_agents[action - self.A_SHOOT])
+            keep_turn = self._shoot(a, self._rel(a, action - self.A_SHOOT))
         elif action < self.A_JAM:
             keep_turn = self._use_item(a, UNTARGETED[action - self.A_ITEM])
         elif action < self.A_STEAL:
             self.inv[a][JAMMER] -= 1
-            self._jam(self.possible_agents[action - self.A_JAM])
+            self._jam(self._rel(a, action - self.A_JAM + 1))
         elif action < self.A_STEAL_JAM:
-            k = STEALABLE[action - self.A_STEAL]
-            self._steal(a, k)
+            j, k = divmod(action - self.A_STEAL, len(STEALABLE))
+            k = STEALABLE[k]
+            self._steal(a, self._rel(a, j + 1), k)
             keep_turn = self._use_item(a, k)  # stolen items are used immediately
         else:
-            self._steal(a, JAMMER)
+            j, t = divmod(action - self.A_STEAL_JAM, O)
+            self._steal(a, self._rel(a, j + 1), JAMMER)
             self.inv[a][JAMMER] -= 1
-            self._jam(self.possible_agents[action - self.A_STEAL_JAM])
+            self._jam(self._rel(a, t + 1))
 
         alive = self._alive()
         if len(alive) == 1:
-            self.rewards[alive[0]] += 1.0
+            self.rewards[alive[0]] += rank_reward(1, self.N)
             for x in self.agents:
                 self.terminations[x] = True
         else:
@@ -124,6 +164,11 @@ class BuckshotMPEnv(AECEnv):
             if not keep_turn or self.hp[a] == 0:
                 self.agent_selection = self._next_turn(a)
             if self.steps >= self.max_steps:
+                # survivors tie for the remaining places and share their average reward
+                m = len(alive)
+                share = sum(rank_reward(r, self.N) for r in range(1, m + 1)) / m
+                for x in alive:
+                    self.rewards[x] += share
                 for x in self.agents:
                     self.truncations[x] = True
 
@@ -138,7 +183,8 @@ class BuckshotMPEnv(AECEnv):
         if shell == 1:
             self.hp[target] = max(0, self.hp[target] - dmg)
             if self.hp[target] == 0:
-                self.rewards[target] -= 1.0
+                place = len(self._alive()) + 1  # finished behind everyone still alive
+                self.rewards[target] += rank_reward(place, self.N)
                 self.terminations[target] = True
         return target == a and shell == 0  # blank on self keeps the turn
 
@@ -154,6 +200,7 @@ class BuckshotMPEnv(AECEnv):
             self._eject()
             return len(self.shells) > 0  # emptying the gun ends the turn
         elif k == PHONE:
+            self.phones_used[a] += 1  # public: everyone sees the phone being used
             if len(self.shells) > 2:
                 i = self.rng.randint(2, len(self.shells) - 1)
                 self.known[a][i] = self.shells[i]
@@ -168,10 +215,9 @@ class BuckshotMPEnv(AECEnv):
         return True
 
     def _jam(self, target):
-        self.jammed[target], self.jam_checked[target] = True, False
+        self.jammed[target] = True
 
-    def _steal(self, a, k):
-        victim = next(o for o in self._opponents(a) if self.inv[o][k] > 0)
+    def _steal(self, a, victim, k):
         self.inv[a][ADREN] -= 1
         self.inv[victim][k] -= 1
         self.inv[a][k] += 1
@@ -190,16 +236,15 @@ class BuckshotMPEnv(AECEnv):
         return shell
 
     def _next_turn(self, cur):
-        i = self.possible_agents.index(cur)
+        i = self.seats.index(cur)
         while True:
-            i = (i + self.direction) % self.N
-            nxt = self.possible_agents[i]
-            if self.hp[nxt] == 0:
+            i = (i + self.direction) % SEATS
+            nxt = self.seats[i]
+            if self.hp[nxt] == 0:  # dead or empty seat
                 continue
-            if self.jammed[nxt] and not self.jam_checked[nxt]:
-                self.jam_checked[nxt] = True  # skip exactly one turn
+            if self.jammed[nxt]:
+                self.jammed[nxt] = False  # skip served: flag clears right away
                 continue
-            self.jammed[nxt] = False
             return nxt
 
     def _load_shells(self):
@@ -210,7 +255,8 @@ class BuckshotMPEnv(AECEnv):
         self.rng.shuffle(self.shells)
         self.pub_live, self.pub_blank = live, total - live  # announced at load
         self.current_inverted = False
-        self.known = {a: {} for a in self.possible_agents}
+        self.known = {s: {} for s in self.seats}
+        self.phones_used = {s: 0 for s in self.seats}
         self.sawed = False
 
     def _deal_items(self):
@@ -224,44 +270,47 @@ class BuckshotMPEnv(AECEnv):
                     k for k in range(N_ITEMS)
                     if not (k == REMOTE and self.N == 2)
                     and self.inv[a][k] < MAX_PER_PLAYER[k]
-                    and sum(self.inv[x][k] for x in self.possible_agents) < MAX_ON_TABLE[k]
+                    and sum(self.inv[x][k] for x in self.seats) < MAX_ON_TABLE[k]
                 ]
                 if pool:
                     self.inv[a][self.rng.choice(pool)] += 1
 
     # ------------------------------------------------------------ mask / obs
-    def _jam_targets(self, a):
-        return [t for t in self.possible_agents if t != a and self.hp[t] > 0 and not self.jammed[t]]
+    def _can_jam(self, t):
+        return self.hp[t] > 0 and not self.jammed[t]
 
     def _mask(self, a):
         m = np.zeros(self.n_actions, np.int8)
         if self.hp[a] == 0:
             return m
-        for i, t in enumerate(self.possible_agents):
-            m[self.A_SHOOT + i] = self.hp[t] > 0
+        O = SEATS - 1
+        for off in range(SEATS):
+            m[self.A_SHOOT + off] = self.hp[self._rel(a, off)] > 0
         for j, k in enumerate(UNTARGETED):
             m[self.A_ITEM + j] = self.inv[a][k] > 0 and not (k == SAW and self.sawed)
-        jam_targets = self._jam_targets(a)
+        jam_ok = [self._can_jam(self._rel(a, t + 1)) for t in range(O)]
         if self.inv[a][JAMMER] > 0:
-            for t in jam_targets:
-                m[self.A_JAM + self.possible_agents.index(t)] = 1
+            for t in range(O):
+                m[self.A_JAM + t] = jam_ok[t]
         if self.inv[a][ADREN] > 0:
-            opp = self._opponents(a)
-            for j, k in enumerate(STEALABLE):
-                if k == SAW and self.sawed:
+            for j in range(O):
+                v = self._rel(a, j + 1)
+                if self.hp[v] == 0:
                     continue
-                m[self.A_STEAL + j] = any(self.inv[o][k] > 0 for o in opp)
-            if any(self.inv[o][JAMMER] > 0 for o in opp):
-                for t in jam_targets:
-                    m[self.A_STEAL_JAM + self.possible_agents.index(t)] = 1
+                for s, k in enumerate(STEALABLE):
+                    if k == SAW and self.sawed:
+                        continue
+                    m[self.A_STEAL + j * len(STEALABLE) + s] = self.inv[v][k] > 0
+                if self.inv[v][JAMMER] > 0:
+                    for t in range(O):
+                        m[self.A_STEAL_JAM + j * O + t] = jam_ok[t]
         return m
 
     def observe(self, agent):
-        me = self.possible_agents.index(agent)
-        rot = self.possible_agents[me:] + self.possible_agents[:me]  # self first
         per_player = []
-        for x in rot:
-            per_player += [self.hp[x], self.hp_start[x], float(self.jammed[x])]
+        for off in range(SEATS):  # self first, then seats clockwise (empty seats are all zeros)
+            x = self._rel(agent, off)
+            per_player += [self.hp[x], self.hp_start[x], float(self.jammed[x]), self.phones_used[x]]
             per_player += list(self.inv[x])
         known = [-1.0] * MAX_SHELLS
         for i, s in self.known[agent].items():
@@ -274,10 +323,7 @@ class BuckshotMPEnv(AECEnv):
 
     # ---------------------------------------------------------------- helpers
     def _alive(self):
-        return [x for x in self.possible_agents if self.hp[x] > 0]
-
-    def _opponents(self, a):
-        return [x for x in self.possible_agents if x != a and self.hp[x] > 0]
+        return [x for x in self.seats if self.hp[x] > 0]
 
     def render(self):
         lines = [f"turn: {self.agent_selection}  dir: {'CW' if self.direction > 0 else 'CCW'}  "

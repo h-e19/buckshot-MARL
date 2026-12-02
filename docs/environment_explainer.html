@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buckshot Environment Guide</title>
+<style>
+:root{
+  --bg:#f7f5f0; --surface:#ffffff; --ink:#1d1b18; --muted:#6b665d; --line:#e3ded3;
+  --live:#c2412d; --blank:#3a6ea5; --accent:#b7791f; --good:#2f7d4f; --warn:#a6501a;
+  --c-shoot:#c2412d; --c-item:#b7791f; --c-jam:#7a4fb3; --c-steal:#2f7d4f; --c-stealjam:#2a8a8a;
+  --c-self:#3a6ea5; --c-opp:#8a8378; --c-pub:#b7791f; --c-known:#7a4fb3;
+  --code-bg:#f0ece3;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16151a; --surface:#1f1e24; --ink:#ece9e2; --muted:#a29d93; --line:#34323a;
+    --live:#ef6b55; --blank:#6ea3dc; --accent:#e0a84a; --good:#5fbf86; --warn:#e58a4f;
+    --c-shoot:#ef6b55; --c-item:#e0a84a; --c-jam:#a985e0; --c-steal:#5fbf86; --c-stealjam:#4fc2c2;
+    --c-self:#6ea3dc; --c-opp:#8f8a80; --c-pub:#e0a84a; --c-known:#a985e0;
+    --code-bg:#2a2930;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16151a; --surface:#1f1e24; --ink:#ece9e2; --muted:#a29d93; --line:#34323a;
+  --live:#ef6b55; --blank:#6ea3dc; --accent:#e0a84a; --good:#5fbf86; --warn:#e58a4f;
+  --c-shoot:#ef6b55; --c-item:#e0a84a; --c-jam:#a985e0; --c-steal:#5fbf86; --c-stealjam:#4fc2c2;
+  --c-self:#6ea3dc; --c-opp:#8f8a80; --c-pub:#e0a84a; --c-known:#a985e0;
+  --code-bg:#2a2930;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:40px 16px 80px}
+h1{font-size:2.1rem;line-height:1.15;margin:0 0 .4em;letter-spacing:-.01em}
+h2{font-size:1.45rem;margin:2.6em 0 .5em;letter-spacing:-.005em}
+h2 .n{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:.4em}
+h3{font-size:1.05rem;margin:1.4em 0 .3em}
+p{margin:.5em 0 .9em}
+.lede{font-size:1.12rem;color:var(--muted);max-width:60ch}
+code{font:.88em/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--code-bg);padding:.1em .35em;border-radius:4px}
+.muted{color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:24px 0}
+.fact{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.fact b{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums}
+.fact span{font-size:.85rem;color:var(--muted)}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.9rem;margin:10px 0 0}
+nav.toc a{color:var(--muted);text-decoration:none;border-bottom:1px dotted var(--line)}
+nav.toc a:hover{color:var(--ink)}
+.callout{border-left:4px solid var(--accent);background:var(--surface);padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0}
+.callout.warn{border-color:var(--warn)}
+.callout.good{border-color:var(--good)}
+.callout b:first-child{display:block;margin-bottom:2px}
+table{width:100%;border-collapse:collapse;font-size:.93rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+.tablewrap{overflow-x:auto}
+svg text{fill:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+svg .muted{fill:var(--muted)}
+.svgwrap{overflow-x:auto}
+.svgwrap svg{display:block;width:100%;min-width:560px;height:auto}
+
+/* shells */
+.shells{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:10px 0 4px}
+.shell{width:34px;height:64px;border-radius:7px 7px 4px 4px;position:relative;border:2px solid transparent}
+.shell::after{content:"";position:absolute;left:-2px;right:-2px;bottom:-2px;height:14px;background:var(--accent);border-radius:0 0 4px 4px;opacity:.85}
+.shell.live{background:var(--live)} .shell.blank{background:var(--blank)}
+.shell.unknown{background:var(--line);border:2px dashed var(--muted)}
+.shell .lbl{position:absolute;top:-22px;left:0;right:0;text-align:center;font-size:.72rem;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.85rem;color:var(--muted);margin:6px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* items */
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.item h4{margin:0 0 4px;font-size:1rem;display:flex;justify-content:space-between;gap:8px}
+.item h4 small{font-weight:500;color:var(--muted);font-size:.75rem;white-space:nowrap}
+.item p{margin:0 0 8px;font-size:.92rem}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{font-size:.72rem;padding:2px 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.tag.keep{border-color:var(--good);color:var(--good)}
+.tag.ends{border-color:var(--warn);color:var(--warn)}
+
+/* layout bars */
+.seg{display:flex;gap:6px;margin:8px 0 6px}
+.seg button{font:inherit;font-size:.9rem;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar{display:flex;width:100%;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin:10px 0 4px;min-height:44px}
+.bar div{display:flex;align-items:center;justify-content:center;font-size:.72rem;color:#fff;font-weight:600;
+  border-right:1px solid rgba(255,255,255,.35);overflow:hidden;white-space:nowrap;padding:0 2px;text-shadow:0 1px 1px rgba(0,0,0,.25)}
+.bar div:last-child{border-right:0}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;margin-top:12px;font-size:.78rem}
+.cells div{padding:4px 7px;border-radius:5px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cells b{color:var(--muted);font-weight:600;margin-right:5px}
+
+ol.plan{padding-left:1.3em} ol.plan li{margin:.5em 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:640px){ .two{grid-template-columns:1fr} h1{font-size:1.7rem} }
+footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+
+<h1>The Buckshot multiplayer environment, explained</h1>
+<p class="lede">A plain-language tour of <code>buckshot_env.py</code>: what one game looks like, what an agent sees, what it can do, how it's scored, and the decisions you need to make before training.</p>
+
+<div class="facts">
+  <div class="fact"><b>2 – 4</b><span>players per game</span></div>
+  <div class="fact"><b>1 round</b><span>= 1 episode, last one alive wins</span></div>
+  <div class="fact"><b>Turn-based</b><span>PettingZoo AEC: one agent acts at a time</span></div>
+  <div class="fact"><b>+1 … −1</b><span>by finishing place. Nothing else is rewarded</span></div>
+  <div class="fact"><b>65</b><span>numbers in each observation, any player count</span></div>
+  <div class="fact"><b>44</b><span>discrete actions, filtered by a mask</span></div>
+</div>
+
+<nav class="toc">
+  <a href="#game">1 · The game</a><a href="#turn">2 · A turn</a><a href="#gun">3 · The shotgun</a>
+  <a href="#items">4 · Items</a><a href="#obs">5 · What an agent sees</a><a href="#act">6 · What an agent can do</a>
+  <a href="#reward">7 · Rewards &amp; endings</a><a href="#gotchas">8 · Gotchas</a><a href="#plan">9 · Planning training</a>
+</nav>
+
+<!-- 1 -->
+<h2 id="game"><span class="n">1</span>The game in 30 seconds</h2>
+<p>Two to four players sit around a table with one shotgun. The gun is loaded with a shuffled mix of <b style="color:var(--live)">live</b> and <b style="color:var(--blank)">blank</b> shells. Everyone is told <em>how many</em> of each went in, but not the order.</p>
+<p>On your turn you can use items (which mostly give information or tricks), then you <b>shoot</b>: either yourself or another player. A live shell takes 1 HP from whoever it's aimed at (2 if the saw was used). Shooting yourself with a blank is the gamble: <b>you keep your turn</b>. When the gun runs out, it reloads and everyone gets new items. Reach 0 HP and you're out. The last player alive wins.</p>
+<div class="card">
+  <div class="tablewrap"><table>
+    <tr><th>Players</th><th>Starting HP (same for everyone)</th><th>Items dealt per reload (each)</th><th>Remote available?</th></tr>
+    <tr><td>2</td><td>3 – 4</td><td>2 – 4</td><td>No</td></tr>
+    <tr><td>3</td><td>4 – 5</td><td>3 – 5</td><td>Yes</td></tr>
+    <tr><td>4</td><td>3 – 5</td><td>3 – 4</td><td>Yes</td></tr>
+  </table></div>
+  <p class="muted" style="margin:.8em 0 0;font-size:.88rem">Inventories hold at most 8 items. Leftover items carry over between reloads. Who goes first is random.</p>
+</div>
+
+<!-- 2 -->
+<h2 id="turn"><span class="n">2</span>The life of one action</h2>
+<p>An agent's "turn" is a series of actions. Every call to <code>env.step(action)</code> is exactly one action. Using an item usually <b>keeps</b> your turn so you can act again; shooting usually <b>ends</b> it.</p>
+<div class="card svgwrap">
+<svg viewBox="0 0 760 400" role="img" aria-label="Flow of one action">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+  </defs>
+  <g fill="none" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#ar)">
+    <path d="M150,60 L215,60"/>
+    <path d="M330,60 L380,35"/><path d="M330,60 L380,90"/>
+    <path d="M535,35 L585,35"/><path d="M535,90 L585,90"/>
+    <path d="M650,55 L650,140 L460,170"/><path d="M650,110 L650,140"/>
+    <path d="M380,195 L380,225"/>
+    <path d="M380,265 L380,290"/>
+    <path d="M300,320 L170,320"/><path d="M460,320 L560,320"/>
+  </g>
+  <rect x="20" y="38" width="130" height="44" rx="10" fill="var(--surface)" stroke="var(--line)"/>
+  <text x="85" y="65" text-anchor="middle" font-size="14">Agent's action</text>
+  <rect x="215" y="38" width="115" height="44" rx="10" fill="var(--surface)" stroke="var(--line)"/>
+  <text x="272" y="65" text-anchor="middle" font-size="14">Is it a shot?</text>
+  <rect x="380" y="14" width="155" height="44" rx="10" fill="var(--surface)" stroke="var(--c-shoot)"/>
+  <text x="457" y="34" text-anchor="middle" font-size="13">Yes: fire chamber</text>
+  <text x="457" y="50" text-anchor="middle" font-size="11" class="muted">live = damage target</text>
+  <rect x="380" y="68" width="155" height="44" rx="10" fill="var(--surface)" stroke="var(--c-item)"/>
+  <text x="457" y="88" text-anchor="middle" font-size="13">No: apply item</text>
+  <text x="457" y="104" text-anchor="middle" font-size="11" class="muted">see section 4</text>
+  <rect x="585" y="14" width="160" height="44" rx="10" fill="var(--surface)" stroke="var(--line)"/>
+  <text x="665" y="33" text-anchor="middle" font-size="12">Blank at self → keep turn</text>
+  <text x="665" y="49" text-anchor="middle" font-size="12" class="muted">anything else → turn ends</text>
+  <rect x="585" y="68" width="160" height="44" rx="10" fill="var(--surface)" stroke="var(--line)"/>
+  <text x="665" y="87" text-anchor="middle" font-size="12">Keep turn</text>
+  <text x="665" y="103" text-anchor="middle" font-size="12" class="muted">(unless beer empties gun)</text>
+  <rect x="300" y="150" width="160" height="45" rx="10" fill="var(--surface)" stroke="var(--line)"/>
+  <text x="380" y="170" text-anchor="middle" font-size="13">Only one player alive?</text>
+  <text x="380" y="186" text-anchor="middle" font-size="11" class="muted">yes → winner +1, game over</text>
+  <rect x="300" y="225" width="160" height="40" rx="10" fill="var(--surface)" stroke="var(--line)"/>
+  <text x="380" y="243" text-anchor="middle" font-size="13">Gun empty?</text>
+  <text x="380" y="258" text-anchor="middle" font-size="11" class="muted">yes → reload + deal items</text>
+  <rect x="300" y="290" width="160" height="60" rx="10" fill="var(--surface)" stroke="var(--line)"/>
+  <text x="380" y="314" text-anchor="middle" font-size="13">Turn ended or</text>
+  <text x="380" y="330" text-anchor="middle" font-size="13">I died?</text>
+  <rect x="20" y="295" width="150" height="50" rx="10" fill="var(--surface)" stroke="var(--good)"/>
+  <text x="95" y="316" text-anchor="middle" font-size="13">No: same agent</text>
+  <text x="95" y="333" text-anchor="middle" font-size="13">acts again</text>
+  <rect x="560" y="290" width="185" height="60" rx="10" fill="var(--surface)" stroke="var(--accent)"/>
+  <text x="652" y="310" text-anchor="middle" font-size="13">Yes: next living player</text>
+  <text x="652" y="326" text-anchor="middle" font-size="11" class="muted">in current direction, skipping</text>
+  <text x="652" y="340" text-anchor="middle" font-size="11" class="muted">anyone jammed (once)</text>
+  <text x="380" y="385" text-anchor="middle" font-size="12" class="muted">After 500 total actions the game is cut off (truncated) with no reward.</text>
+</svg>
+</div>
+<h3>Who goes next</h3>
+<ul>
+  <li>Turn order starts <b>clockwise</b> (<code>p0 → p1 → p2 → p3</code>). The <b>remote</b> flips it.</li>
+  <li>Dead players are skipped.</li>
+  <li>A <b>jammed</b> player loses exactly one turn, then the jam wears off.</li>
+</ul>
+
+<!-- 3 -->
+<h2 id="gun"><span class="n">3</span>The shotgun: public vs private information</h2>
+<p>Each load is 2 – 8 shells with at least one live and one blank, shuffled. Shells come out front-first; the front one is "in the chamber".</p>
+<div class="card">
+  <div class="shells" aria-label="Example: 6 shells, the agent knows the chamber is live and shell 4 is blank">
+    <div class="shell live"><span class="lbl">chamber</span></div>
+    <div class="shell unknown"><span class="lbl">2</span></div>
+    <div class="shell unknown"><span class="lbl">3</span></div>
+    <div class="shell blank"><span class="lbl">4</span></div>
+    <div class="shell unknown"><span class="lbl">5</span></div>
+    <div class="shell unknown"><span class="lbl">6</span></div>
+  </div>
+  <div class="legend"><span><i style="background:var(--live)"></i>known live</span><span><i style="background:var(--blank)"></i>known blank</span><span><i style="background:var(--line);border:1px dashed var(--muted)"></i>unknown</span></div>
+  <p style="margin-top:10px">Example view for one agent: 6 shells left, "3 live, 3 blank" announced. It used the <b>glass</b> (chamber is live) and the <b>phone</b> (shell 4 is blank). Other players don't see this.</p>
+</div>
+<div class="two">
+  <div class="card"><h3 style="margin-top:0">Everyone knows</h3>
+    <ul style="margin:0;padding-left:1.1em">
+      <li>Live and blank shells remaining (counts drop as shells are fired or racked)</li>
+      <li>Everyone's HP and every item in everyone's inventory</li>
+      <li>Whether the chamber was inverted, the saw is active, and the turn direction</li>
+    </ul></div>
+  <div class="card"><h3 style="margin-top:0">Only you know</h3>
+    <ul style="margin:0;padding-left:1.1em">
+      <li>Shells you've peeked at with glass or phone</li>
+      <li>This knowledge shifts forward as shells leave, and is wiped at reload</li>
+    </ul></div>
+</div>
+<div class="callout"><b>Inverter subtlety</b>The public live/blank counts track the shells' <em>original</em> types. After an inverter, the count can be "wrong" for the chamber by one, which is why the <code>chamber inverted</code> flag is in the observation. An agent needs to learn to combine the two.</div>
+
+<!-- 4 -->
+<h2 id="items"><span class="n">4</span>The nine items</h2>
+<p>Caps in the corner are per-player limits. All items are used up when used.</p>
+<div class="items">
+  <div class="item"><h4>Saw <small>max 2</small></h4><p>Next shot does <b>2 damage</b>. Stays active until someone shoots (even through beer).</p><div class="tags"><span class="tag keep">keeps turn</span><span class="tag">can't stack</span></div></div>
+  <div class="item"><h4>Magnifying glass <small>max 2</small></h4><p>Privately reveals the shell in the chamber.</p><div class="tags"><span class="tag keep">keeps turn</span><span class="tag">private info</span></div></div>
+  <div class="item"><h4>Beer <small>max 8</small></h4><p>Racks the chamber: the shell pops out without firing, and everyone sees what it was.</p><div class="tags"><span class="tag keep">keeps turn</span><span class="tag ends">ends turn if gun empties</span></div></div>
+  <div class="item"><h4>Cigarettes <small>max 1</small></h4><p>Heal 1 HP, never above your starting HP.</p><div class="tags"><span class="tag keep">keeps turn</span></div></div>
+  <div class="item"><h4>Burner phone <small>max 8</small></h4><p>Privately reveals one random shell from the 3rd onward. Does nothing (but is still used up) if 2 or fewer shells remain.</p><div class="tags"><span class="tag keep">keeps turn</span><span class="tag">private info</span></div></div>
+  <div class="item"><h4>Inverter <small>max 4</small></h4><p>Flips the chamber: live ↔ blank. Anyone who knew the chamber has their knowledge flipped too.</p><div class="tags"><span class="tag keep">keeps turn</span></div></div>
+  <div class="item"><h4>Remote <small>max 1</small></h4><p>Reverses turn direction. Not dealt in 2-player games.</p><div class="tags"><span class="tag keep">keeps turn</span><span class="tag">3–4p only</span></div></div>
+  <div class="item"><h4>Jammer <small>max 1</small></h4><p>Pick a living opponent who isn't already jammed: they skip their next turn. Only one on the table at a time.</p><div class="tags"><span class="tag keep">keeps turn</span><span class="tag">targeted</span></div></div>
+  <div class="item"><h4>Adrenaline <small>max 4</small></h4><p>Pick an opponent and one of their items: you steal it and <b>use it right away</b>. Can't steal adrenaline. Stealing a jammer also means picking who to jam.</p><div class="tags"><span class="tag keep">keeps turn*</span><span class="tag">*unless stolen beer empties gun</span></div></div>
+</div>
+
+<!-- 5 -->
+<h2 id="obs"><span class="n">5</span>What an agent sees (observation)</h2>
+<p>Each agent gets a dictionary: <code>observation</code>, a flat list of numbers, and <code>action_mask</code>, which says which actions are legal right now. The list is arranged <b>from the agent's own point of view</b>: its own row first, then the next seats in clockwise order.</p>
+<p>The table always has <b>4 seats</b>, so the size never changes. In a 2- or 3-player game the extra seats are empty: their rows are all zeros, which looks like a player who's already out (starting HP 0 is how you tell an empty seat from a dead player).</p>
+<div class="bar" id="obsbar"></div>
+<div class="legend">
+  <span><i style="background:var(--c-self)"></i>you</span><span><i style="background:var(--c-opp)"></i>other players</span>
+  <span><i style="background:var(--c-pub)"></i>public table state</span><span><i style="background:var(--c-known)"></i>your private shell knowledge</span>
+</div>
+<div class="cells" id="obscells"></div>
+<div class="card" style="margin-top:18px">
+  <h3 style="margin-top:0">How to read the values</h3>
+  <ul style="margin:0;padding-left:1.1em">
+    <li><b>Per player (13 numbers):</b> current HP, starting HP, jammed (0/1, only while their skip is still to come), phones used since the last reload, then counts of the 9 items. Dead players stay in the list with HP 0.</li>
+    <li><b>Public (5):</b> live shells left, blanks left, chamber inverted (0/1), saw active (0/1), direction is clockwise (0/1).</li>
+    <li><b>Known shells (8):</b> one slot per shell position from the chamber back. <code>-1</code> unknown, <code>0</code> blank, <code>1</code> live.</li>
+  </ul>
+</div>
+<div class="callout"><b>What's not in the observation: some of the history</b>Most of the history is already summed up in the current numbers. Every fired or racked shell drops the public counts, so "they peeked, then shot themselves" tells you nothing new: that shell is gone and the counts already say what it was. A glass only ever reveals the chamber, which is always fired before the next player acts. Three things are actually lost:
+<ul style="margin:.4em 0 0;padding-left:1.1em">
+<li><b>Who used a phone this load.</b> The phone reveals a shell 3 or more places back, so the user still knows it on later turns. The observation shows current item counts only, so you can't see that an opponent's phone count went down.</li>
+<li><b>How that player has acted since.</b> Sawing without a glass, or shooting themselves at bad odds, after a phone is evidence about the shells still in the gun.</li>
+<li><b>Whether a jammed player has already sat out.</b> <em>Fixed:</em> the flag now clears the moment the skip happens.</li>
+</ul>
+<em>Now in the observation:</em> a per-player "phones used this load" count, so the agent at least knows who holds a secret. What they did afterwards is still only available to a recurrent policy.</div>
+
+<!-- 6 -->
+<h2 id="act"><span class="n">6</span>What an agent can do (actions)</h2>
+<p>One integer per step, split into five blocks. Targets are <b>seat offsets</b>, like the observation: <code>self</code> is you, <code>+1</code> is the next seat clockwise, and so on. Actions aimed at empty or dead seats are always masked.</p>
+<div class="bar" id="actbar"></div>
+<div class="legend">
+  <span><i style="background:var(--c-shoot)"></i>shoot player</span><span><i style="background:var(--c-item)"></i>use own item</span>
+  <span><i style="background:var(--c-jam)"></i>jam player</span><span><i style="background:var(--c-steal)"></i>steal + use item</span><span><i style="background:var(--c-stealjam)"></i>steal jammer, jam player</span>
+</div>
+<div class="cells" id="actcells"></div>
+<div class="callout warn" style="margin-top:18px"><b>The mask is mandatory</b>Picking an action where <code>action_mask</code> is 0 raises an error. Your policy must set illegal actions' probability to zero (e.g. set their logits to −∞) before sampling. Typically only a handful of the 44 actions are legal at any moment. <code>env.decode(i)</code> turns an index into text such as "steal beer from +2".</div>
+
+<!-- 7 -->
+<h2 id="reward"><span class="n">7</span>Rewards and how games end</h2>
+<div class="card"><div class="tablewrap"><table>
+  <tr><th>Event</th><th>Reward</th><th>Who gets it</th></tr>
+  <tr><td>Your HP hits 0 (anyone's shot, including your own)</td><td>your place's reward</td><td>the player who died, at that moment</td></tr>
+  <tr><td>You're the last one alive</td><td style="color:var(--good)"><b>+1</b></td><td>the winner</td></tr>
+  <tr><td>Everything else (damage, healing, items)</td><td>0</td><td>—</td></tr>
+  <tr><td>500 actions without a winner</td><td>average of the places still open</td><td>each survivor, game truncated</td></tr>
+</table></div></div>
+<div class="card"><div class="tablewrap"><table>
+  <tr><th>Players</th><th>1st</th><th>2nd</th><th>3rd</th><th>4th</th></tr>
+  <tr><td>2</td><td style="color:var(--good)">+1</td><td style="color:var(--live)">−1</td><td>—</td><td>—</td></tr>
+  <tr><td>3</td><td style="color:var(--good)">+1</td><td>0</td><td style="color:var(--live)">−1</td><td>—</td></tr>
+  <tr><td>4</td><td style="color:var(--good)">+1</td><td>+⅓</td><td>−⅓</td><td style="color:var(--live)">−1</td></tr>
+</table></div></div>
+<p>Rewards go in even steps from +1 for 1st place to −1 for last, and always add up to zero across the table. Your place is fixed the moment you die: the first to go is last. So outlasting someone is now worth something, even if you don't win.</p>
+
+<!-- 8 -->
+<h2 id="gotchas"><span class="n">8</span>Gotchas to sort out before training</h2>
+<p>These come straight from the code. A few will quietly cripple learning if left alone.</p>
+
+<div class="callout good"><b>1 · Fixed: actions are now seat-relative, like the observation</b>
+Action targets used to be fixed seat numbers ("shoot 0" always meant <code>p0</code>), while the observation was relative to you. A shared network couldn't tell which button shot itself. Now "shoot self", "+1", "+2" … line up with the observation rows.</div>
+
+<div class="callout warn"><b>2 · Shell loads are a placeholder</b>
+<code>_load_shells</code> picks a random total and live count (marked <code>TODO</code>), not the real game's batches. Agents trained now will learn odds that don't match the real game. Fix this before long training runs, or plan to fine-tune afterwards.</div>
+
+<div class="callout good"><b>3 · Fixed: adrenaline lets you pick the victim</b>
+Steal actions are now "steal item <em>k</em> from seat <em>+j</em>", and "steal the jammer from <em>+j</em>, jam <em>+t</em>". That is why the action count grew (44 at 4 players).</div>
+
+<div class="callout"><b>4 · Very sparse reward</b>
+One non-zero reward per agent per game. Expect slow early learning, especially at 4 players. Random games take about 19 / 56 / 67 actions at 2 / 3 / 4 players, so games are cheap to simulate in bulk.</div>
+
+<div class="callout"><b>5 · A cut-off game is not a real ending</b>
+At the 500-action limit the survivors share the places still open. That's only an estimate: they hadn't actually finished. When training, don't treat this as "nothing more will happen". Let the value network estimate the rest. Most libraries do this when you pass truncation and termination as separate flags. In 9,000 random games this never happened, so it's a correctness detail, not a big deal.</div>
+
+<div class="callout good"><b>6 · Fixed: one size for every player count</b>
+The table is always 4 seats (65 inputs, 44 actions). A 2-player game is a 4-seat game with two empty seats, so the same network and training code run on 2, 3 or 4 players. A model only plays well at player counts it trained on, so mix them in training if you want all three.</div>
+
+<div class="callout good"><b>7 · Fixed: the jammed flag clears when the skip happens</b>
+It used to stay on for another full round after the skip, so "jammed = 1" could mean either "will miss a turn" or "already missed it". Now it always means the skip is still to come.</div>
+
+<div class="callout"><b>8 · Smaller rules worth knowing</b>
+Phone only looks at shell 3 onward. The saw survives beer. Stolen items are used instantly. Cigarettes cap at starting HP. All of these are already handled correctly by the mask, so they're for your mental model, not fixes.</div>
+
+<!-- 9 -->
+<h2 id="plan"><span class="n">9</span>Planning the training</h2>
+<p>A suggested order, with the decisions each step forces.</p>
+<ol class="plan">
+  <li><b>Install and smoke-test.</b> <code>pip install pettingzoo gymnasium numpy</code>, then run <code>pettingzoo.test.api_test</code> and a few thousand random-legal games. Record average game length and how often truncation happens.</li>
+  <li><b>Fix the shell distribution</b> (gotcha 2), or decide consciously to postpone it.</li>
+  <li><b>Build baselines to measure against:</b>
+    <ul>
+      <li><em>Random-legal</em>: picks any legal action.</li>
+      <li><em>Simple heuristic</em>: use glass if you have one; if the chamber is known live (or live ≥ blanks), saw + shoot the weakest opponent; otherwise shoot yourself.</li>
+    </ul>
+    A trained agent should beat random easily and the heuristic convincingly.</li>
+  <li><b>Start with 2 players.</b> Smallest spaces, and the game is two-sided (one opponent), so self-play is easiest to reason about. Move to 3 and 4 once 2p is solid.</li>
+  <li><b>Algorithm:</b> PPO with action masking and <b>parameter sharing</b> (one network plays every seat) is the simplest strong choice. Options: SB3-contrib <code>MaskablePPO</code> via a single-agent wrapper where opponents are frozen copies, RLlib's multi-agent PPO, or CleanRL-style custom PPO. Begin with an MLP; try an LSTM later for game history.</li>
+  <li><b>Opponents:</b> pure self-play (latest vs latest) can go in circles. Keep a pool of past checkpoints and sample opponents from it, mixing in the heuristic now and then.</li>
+  <li><b>Reward:</b> start with the place-based reward as is. Only add shaping (e.g. small reward for damage dealt) if learning stalls, and keep it small so it doesn't change what "winning" means.</li>
+  <li><b>Evaluate:</b> win rate vs random and heuristic, win rate by seat and by who started (check for first-mover advantage), and an Elo table across checkpoints.</li>
+</ol>
+
+<div class="callout good"><b>Quick reference</b>
+<span>obs 65, actions 44 for 2, 3 and 4 players · max 500 actions per game · constructor <code>env(n_players=4, max_steps=500)</code></span></div>
+
+<footer>Generated from <code>buckshot_env.py</code> at commit 94b69fe. If the environment changes, regenerate this page.</footer>
+</main>
+
+<script>
+(function(){
+  const ITEMS=["saw","glass","jammer","cigs","beer","phone","adren","invert","remote"];
+  const UNTARGETED=["saw","glass","cigs","beer","phone","invert","remote"];
+  const STEALABLE=["saw","glass","cigs","beer","phone","invert","remote"];
+  const v=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  function obsLayout(N){
+    const blocks=[],cells=[];let i=0;
+    for(let p=0;p<N;p++){
+      const who=p===0?"you":"you+"+p;
+      const c=p===0?"--c-self":"--c-opp";
+      blocks.push({label:p===0?"you (13)":"seat +"+p+" (13)",size:13,c});
+      ["hp","hp_start","jammed","phones used",...ITEMS].forEach(f=>cells.push({i:i++,t:who+" "+f,c}));
+    }
+    blocks.push({label:"public (5)",size:5,c:"--c-pub"});
+    ["live left","blanks left","chamber inverted","saw active","clockwise"].forEach(f=>cells.push({i:i++,t:f,c:"--c-pub"}));
+    blocks.push({label:"known shells (8)",size:8,c:"--c-known"});
+    for(let k=0;k<8;k++)cells.push({i:i++,t:k===0?"shell 1 (chamber)":"shell "+(k+1),c:"--c-known"});
+    return {blocks,cells};
+  }
+  function actLayout(N){
+    const blocks=[],cells=[];let i=0;
+    const add=(label,names,c)=>{blocks.push({label:label+" ("+names.length+")",size:names.length,c});names.forEach(t=>cells.push({i:i++,t,c}));};
+    const others=[...Array(N-1).keys()].map(j=>"+"+(j+1));
+    add("shoot",["self",...others].map(s=>"shoot "+s),"--c-shoot");
+    add("items",UNTARGETED.map(s=>"use "+s),"--c-item");
+    add("jam",others.map(s=>"jam "+s),"--c-jam");
+    add("steal",others.flatMap(v=>STEALABLE.map(s=>"steal "+s+" from "+v)),"--c-steal");
+    add("steal jam",others.flatMap(v=>others.map(t=>"jammer from "+v+" → jam "+t)),"--c-stealjam");
+    return {blocks,cells};
+  }
+  function render(barId,cellsId,lay){
+    const bar=document.getElementById(barId),cells=document.getElementById(cellsId);
+    bar.innerHTML="";cells.innerHTML="";
+    lay.blocks.forEach(b=>{const d=document.createElement("div");d.style.flex=b.size;d.style.background=v(b.c);d.textContent=b.label;d.title=b.label;bar.appendChild(d);});
+    lay.cells.forEach(c=>{const d=document.createElement("div");d.style.setProperty("--c",v(c.c));d.innerHTML="<b>"+c.i+"</b>"+c.t;d.title=c.i+": "+c.t;cells.appendChild(d);});
+  }
+  let N=4;
+  function update(){
+    render("obsbar","obscells",obsLayout(N));
+    render("actbar","actcells",actLayout(N));
+    document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.n===N)));
+  }
+  document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{N=+b.dataset.n;update();}));
+  try{window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",update);}catch(e){}
+  update();
+})();
+</script>
+</body>
+</html>
