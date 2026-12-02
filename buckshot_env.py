@@ -42,10 +42,13 @@ def rank_reward(rank, n):
 class BuckshotMPEnv(AECEnv):
     metadata = {"name": "buckshot_mp_v2", "render_modes": ["ansi"], "is_parallelizable": False}
 
-    def __init__(self, n_players=4, max_steps=500, render_mode=None):
+    def __init__(self, n_players=4, max_steps=500, render_mode=None, log_events=True):
         assert 2 <= n_players <= SEATS
         self.N = n_players  # real players: drives HP, items, remote and rewards
         self.max_steps = max_steps
+        self.log_events = log_events  # behaviour log in self.events; see behavior.py
+        self.events = []
+        self._ev = None  # action event being filled in during step()
         self.render_mode = render_mode
         self.seats = [f"p{i}" for i in range(SEATS)]
         self.possible_agents = self.seats[:self.N]  # seats N.. stay empty
@@ -111,6 +114,10 @@ class BuckshotMPEnv(AECEnv):
         self.jammed = {s: False for s in self.seats}  # True only while the skip is still pending
         self.direction = +1  # +1 = CW, -1 = CCW
         self.steps = 0
+        self.events = []
+        self._ev = None
+        self.loads = 0
+        self.places = {}  # seat -> finishing place (1 = winner), filled as players die
         self._load_shells()
         self._deal_items()
 
@@ -120,6 +127,7 @@ class BuckshotMPEnv(AECEnv):
         self.truncations = {a: False for a in self.agents}
         self.infos = {a: {} for a in self.agents}
         self.agent_selection = self.rng.choice(self.agents)
+        self._log(type="start", n_players=self.N, first=self.agent_selection, hp=start)
 
     # ------------------------------------------------------------------- step
     def step(self, action):
@@ -131,32 +139,50 @@ class BuckshotMPEnv(AECEnv):
         if not self._mask(a)[action]:
             raise ValueError(f"illegal action {action} ({self.decode(action)}) for {a}")
         self.steps += 1
+        if self.log_events:
+            self._ev = self._action_event(a, action)
 
         O = SEATS - 1
         keep_turn = True
         if action < self.A_ITEM:
-            keep_turn = self._shoot(a, self._rel(a, action - self.A_SHOOT))
+            target = self._rel(a, action - self.A_SHOOT)
+            self._note(kind="shoot", target=target)
+            keep_turn = self._shoot(a, target)
         elif action < self.A_JAM:
-            keep_turn = self._use_item(a, UNTARGETED[action - self.A_ITEM])
+            k = UNTARGETED[action - self.A_ITEM]
+            self._note(kind="item", item=ITEM_NAMES[k])
+            keep_turn = self._use_item(a, k)
         elif action < self.A_STEAL:
+            target = self._rel(a, action - self.A_JAM + 1)
+            self._note(kind="jam", item="jammer", target=target)
             self.inv[a][JAMMER] -= 1
-            self._jam(self._rel(a, action - self.A_JAM + 1))
+            self._jam(target)
         elif action < self.A_STEAL_JAM:
             j, k = divmod(action - self.A_STEAL, len(STEALABLE))
-            k = STEALABLE[k]
-            self._steal(a, self._rel(a, j + 1), k)
+            k, victim = STEALABLE[k], self._rel(a, j + 1)
+            self._note(kind="steal", item=ITEM_NAMES[k], victim=victim)
+            self._steal(a, victim, k)
             keep_turn = self._use_item(a, k)  # stolen items are used immediately
         else:
             j, t = divmod(action - self.A_STEAL_JAM, O)
-            self._steal(a, self._rel(a, j + 1), JAMMER)
+            victim, target = self._rel(a, j + 1), self._rel(a, t + 1)
+            self._note(kind="steal_jam", item="jammer", victim=victim, target=target)
+            self._steal(a, victim, JAMMER)
             self.inv[a][JAMMER] -= 1
-            self._jam(self._rel(a, t + 1))
+            self._jam(target)
+
+        ev, self._ev = self._ev, None
+        if ev is not None:
+            ev["keep_turn"] = bool(keep_turn and self.hp[a] > 0)
+            self.events.append(ev)
 
         alive = self._alive()
         if len(alive) == 1:
             self.rewards[alive[0]] += rank_reward(1, self.N)
+            self.places[alive[0]] = 1
             for x in self.agents:
                 self.terminations[x] = True
+            self._log_end(truncated=False)
         else:
             if not self.shells:  # gun empty -> every living player draws, reload
                 self._load_shells()
@@ -169,8 +195,10 @@ class BuckshotMPEnv(AECEnv):
                 share = sum(rank_reward(r, self.N) for r in range(1, m + 1)) / m
                 for x in alive:
                     self.rewards[x] += share
+                    self.places[x] = (1 + m) / 2
                 for x in self.agents:
                     self.truncations[x] = True
+                self._log_end(truncated=True)
 
         self._accumulate_rewards()
         self._deads_step_first()  # route dead agents through _was_dead_step so they get removed
@@ -180,12 +208,15 @@ class BuckshotMPEnv(AECEnv):
         shell = self._eject()
         dmg = 2 if self.sawed else 1
         self.sawed = False
+        self._note(shell="live" if shell else "blank", damage=dmg if shell else 0)
         if shell == 1:
             self.hp[target] = max(0, self.hp[target] - dmg)
             if self.hp[target] == 0:
                 place = len(self._alive()) + 1  # finished behind everyone still alive
                 self.rewards[target] += rank_reward(place, self.N)
                 self.terminations[target] = True
+                self.places[target] = place
+                self._note(killed=target)
         return target == a and shell == 0  # blank on self keeps the turn
 
     def _use_item(self, a, k):
@@ -194,16 +225,20 @@ class BuckshotMPEnv(AECEnv):
             self.sawed = True
         elif k == GLASS:
             self.known[a][0] = self.shells[0]
+            self._note(revealed={0: self.shells[0]})
         elif k == CIGS:
+            before = self.hp[a]
             self.hp[a] = min(self.hp[a] + 1, self.hp_start[a])
+            self._note(healed=self.hp[a] - before)
         elif k == BEER:
-            self._eject()
+            self._note(shell="live" if self._eject() else "blank")  # racked, not fired
             return len(self.shells) > 0  # emptying the gun ends the turn
         elif k == PHONE:
             self.phones_used[a] += 1  # public: everyone sees the phone being used
             if len(self.shells) > 2:
                 i = self.rng.randint(2, len(self.shells) - 1)
                 self.known[a][i] = self.shells[i]
+                self._note(revealed={i: self.shells[i]})
         elif k == INVERT:
             self.shells[0] ^= 1
             self.current_inverted ^= True
@@ -244,6 +279,7 @@ class BuckshotMPEnv(AECEnv):
                 continue
             if self.jammed[nxt]:
                 self.jammed[nxt] = False  # skip served: flag clears right away
+                self._log(type="skip", seat=nxt)
                 continue
             return nxt
 
@@ -274,6 +310,50 @@ class BuckshotMPEnv(AECEnv):
                 ]
                 if pool:
                     self.inv[a][self.rng.choice(pool)] += 1
+        self.loads += 1
+        self._log(type="reload", load=self.loads, live=self.pub_live, blank=self.pub_blank, items_each=n)
+
+    # ------------------------------------------------------------ event log
+    def _log(self, **event):
+        if self.log_events:
+            self.events.append({"t": self.steps, **event})
+
+    def _note(self, **fields):
+        """Add fields to the action event currently being built (no-op when not logging)."""
+        if self._ev is not None:
+            self._ev.update(fields)
+
+    def _chamber_p_live(self, a):
+        """Chance the chamber is live from `a`'s point of view: public counts + own knowledge."""
+        kn = self.known[a]
+        if 0 in kn:
+            return float(kn[0])
+        live = self.pub_live - sum(s for i, s in kn.items() if i > 0)  # i > 0: not affected by inverter
+        blank = self.pub_blank - sum(1 - s for i, s in kn.items() if i > 0)
+        p = live / max(live + blank, 1)
+        return 1.0 - p if self.current_inverted else p
+
+    def _action_event(self, a, action):
+        """Snapshot of the table just before `a` acts; step() fills in what happened."""
+        alive = self._alive()
+        top = max(self.hp[s] for s in alive)
+        return {
+            "type": "action", "t": self.steps, "load": self.loads,
+            "actor": a, "action": int(action), "desc": self.decode(action),
+            "kind": None, "item": None, "target": None, "victim": None,
+            "hp": {s: self.hp[s] for s in alive},
+            "leaders": [s for s in alive if self.hp[s] == top],
+            "items_held": {s: int(self.inv[s].sum()) for s in alive},
+            "live_left": self.pub_live, "blank_left": self.pub_blank,
+            "inverted": bool(self.current_inverted), "sawed": bool(self.sawed),
+            "known_chamber": int(self.known[a].get(0, -1)),
+            "p_live": self._chamber_p_live(a),
+            "direction": "CW" if self.direction > 0 else "CCW",
+        }
+
+    def _log_end(self, truncated):
+        self._log(type="end", truncated=truncated, places=dict(self.places),
+                  rewards={s: rank_reward(p, self.N) for s, p in self.places.items()})
 
     # ------------------------------------------------------------ mask / obs
     def _can_jam(self, t):
