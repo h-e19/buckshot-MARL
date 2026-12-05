@@ -10,7 +10,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from marl.checkpoint import load_checkpoint, save_checkpoint  # noqa: E402
 from marl.learners.ppo import PPOLearner, PPOPolicy, gae  # noqa: E402
 from marl.runner import Runner  # noqa: E402
-from marl.types import Policy  # noqa: E402
+from marl.types import Policy, env_dims  # noqa: E402
+import buckshot_env as B  # noqa: E402
 
 
 def test_policy_contract_and_legal_moves():
@@ -52,7 +53,7 @@ def test_gae_by_hand():
 
 def test_one_update_end_to_end():
     torch.manual_seed(0)
-    pol = PPOPolicy("ppo-t", 65, 44, hidden=[64, 64])
+    pol = PPOPolicy("ppo-t", *env_dims(B.BuckshotMPEnv()), hidden=[64, 64])
     learner = PPOLearner(pol, rollout=1024, minibatch=256, epochs=2)
     runner = Runner([pol], n_games=16, seed=0)
     while not learner.ready():

@@ -100,7 +100,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
   <div class="hd">Sprint 3<span>Comparison &amp; co-training</span></div>
 
   <div class="lane" style="background:var(--a)">Person A<small>Env &amp; evaluation</small></div>
-  <div class="cell" style="--k:var(--a)" data-s="Sprint 1 · Foundations"><ul><li>Recent-events block (obs 65 → 106)</li><li>Real shell loads</li><li>Random + heuristic bots</li><li>Tournament + openskill ratings</li></ul><span class="out">hands to <b>all</b>: final obs size, bots, eval</span></div>
+  <div class="cell" style="--k:var(--a)" data-s="Sprint 1 · Foundations"><ul><li>Recent-events block (obs 65 → 109)</li><li>Real shell loads</li><li>Random + heuristic bots</li><li>Tournament + openskill ratings</li></ul><span class="out">hands to <b>all</b>: final obs size, bots, eval</span></div>
   <div class="cell" style="--k:var(--a)" data-s="Sprint 2 · First real learners"><ul><li>League: checkpoint pool + seating sampler</li><li>Scheduled eval during training</li><li>Behaviour metrics in the training logs</li></ul><span class="out">hands to <b>B, C</b>: opponent pool</span></div>
   <div class="cell" style="--k:var(--a)" data-s="Sprint 3 · Comparison &amp; co-training"><ul><li>Algorithm comparison tournament</li><li>Runs the one-strong-player table on laptop A</li><li>Behaviour-over-time reports</li></ul><span class="out">delivers: <b>results write-up</b></span></div>
 
@@ -127,7 +127,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
 <p>The sprints only cover work still to do. This is already on <code>main</code>, tested, and everyone builds on it:</p>
 <div class="card scroll"><table>
   <tr><th>What</th><th>Where</th><th>What it gives you</th></tr>
-  <tr><td><b>The environment</b></td><td><code>buckshot_env.py</code></td><td>4-seat table for 2–4 players (65 inputs, 44 actions, fixed sizes); everything seat-relative so one network plays any seat; adrenaline picks its victim; place-based rewards (+1 … −1, zero-sum); jam flag clears when the skip is served; phones-used count per player; <code>env.decode(i)</code> for readable actions</td></tr>
+  <tr><td><b>The environment</b></td><td><code>buckshot_env.py</code></td><td>4-seat table for 2–4 players (109 inputs, 44 actions, fixed sizes); everything seat-relative so one network plays any seat; adrenaline picks its victim; place-based rewards (+1 … −1, zero-sum); jam flag clears when the skip is served; phones-used count per player; <code>env.decode(i)</code> for readable actions</td></tr>
   <tr><td><b>Behaviour event log</b></td><td><code>buckshot_env.py</code> (<code>env.events</code>)</td><td>Every move with the table before it (HP, leaders, shell counts, the actor's chance the chamber is live) and what happened (shell, damage, kills). Source for the recent-events block</td></tr>
   <tr><td><b>Behaviour stats</b></td><td><code>behavior.py</code></td><td>Run games with several policies seated at random; win rate and place per agent, self-shot rate by odds, leader and weakest targeting, who-targets-whom, item use</td></tr>
   <tr><td><b>Env tests</b></td><td><code>tests/test_env.py</code></td><td>16 tests: PettingZoo API, fixed sizes, rewards by place, seat-relative shooting, steal victim, jam skip, empty seats, event log and odds, logging on/off identical. Run with <code>python -m pytest tests</code></td></tr>
@@ -164,7 +164,7 @@ class Learner(Protocol):
 <div class="card">
 <h3 style="margin-top:0">Also settle on day 0</h3>
 <ul>
-  <li><b>Observation size comes from the env</b> (<code>env_dims(env)</code> in <code>marl/types.py</code>), never hard-coded. It changes from 65 to 106 during Sprint 1.</li>
+  <li><b>Observation size comes from the env</b> (<code>env_dims(env)</code> in <code>marl/types.py</code>), never hard-coded. It changed from 65 to 109 in Sprint 1.</li>
   <li><b>Checkpoint format:</b> one folder per snapshot, <code>&lt;run&gt;/&lt;name&gt;-&lt;moves&gt;/</code>, with the policy's files and a <code>meta.json</code> (algorithm, moves, sizes, config). Classes register with <code>@register("ppo")</code>, so <code>load_checkpoint(path)</code> rebuilds any agent and refuses one built for the wrong observation size.</li>
   <li><b>Git:</b> one branch per person per sprint (<code>a/s1-recent-events</code>…), small pull requests into <code>main</code>, one reviewer from another lane.</li>
   <li><b>Three laptops, one setup:</b> pinned <code>requirements.txt</code> (wandb and openskill included), <code>python -m pytest tests</code> passing on every laptop, one W&amp;B project with runs named <code>&lt;laptop&gt;-&lt;algo&gt;-&lt;date&gt;</code>, and a shared checkpoint store so any laptop can load any agent.</li>
@@ -186,12 +186,12 @@ class Learner(Protocol):
 <div class="sprint">
   <div class="task"><h4><i class="who" style="background:var(--a)"></i>A · Env &amp; eval</h4>
     <ul>
-      <li>Recent-events block: per other seat, since my last turn: shot self, shot me, shot others, damage dealt, 9 item uses; plus live/blank shells spent. Obs 65 → 106. Extend <code>tests/test_env.py</code> to cover it.</li>
+      <li>Recent-events block: per other seat, since my last turn: shot self, shot me, shot others, damage to me, damage to others, 9 item uses; plus live/blank shells spent. Obs 65 → 109. Extend <code>tests/test_env.py</code> to cover it.</li>
       <li>Real shell loads from the game files (GDRE Tools on your own copy).</li>
       <li>Random bot and heuristic bot.</li>
       <li><code>evaluate.py</code>: tournaments with rotated seats and lineups, openskill ratings, <code>behavior.py</code> summary.</li>
     </ul>
-    <dl><dt>Done when</dt><dd>Env tests pass at 106 inputs. Heuristic clearly out-rates random.</dd>
+    <dl><dt>Done when</dt><dd>Env tests pass at 109 inputs. Heuristic clearly out-rates random.</dd>
     <dt>Unblocks</dt><dd>Final input size for B and C; bots and eval for everyone.</dd></dl></div>
   <div class="task"><h4><i class="who" style="background:var(--b)"></i>B · Runner &amp; PPO</h4>
     <ul>
@@ -279,7 +279,7 @@ class Learner(Protocol):
 <div class="card scroll"><table>
   <tr><th>Risk</th><th>What it looks like</th><th>Guard</th></tr>
   <tr><td>Interface drift</td><td>Someone quietly changes <code>Transition</code> and another lane breaks</td><td>Changes to <code>types.py</code> need both other people's review</td></tr>
-  <tr><td>Input size change</td><td>Networks built for 65 inputs fail at 106</td><td>Always read the size from the env; A announces when 106 lands</td></tr>
+  <tr><td>Input size change</td><td>Networks built for 65 inputs fail at 109</td><td>Always read the size from the env; A announces when 109 lands</td></tr>
   <tr><td>Runner bugs</td><td>Agents learn slowly or strangely, nothing crashes</td><td>Scripted-game tests in Sprint 1, run on every change</td></tr>
   <tr><td>League late in Sprint 2</td><td>B and C stuck on pure self-play</td><td>A ships a minimal pool in the first days of Sprint 2</td></tr>
   <tr><td>Strength mismatch</td><td>One algorithm far stronger skews the comparison</td><td>Same move budget, strength bar against bots before co-training</td></tr>

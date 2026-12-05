@@ -12,6 +12,10 @@ The table always has 4 seats, so observation and action sizes never change.
 With 2 or 3 players the extra seats are empty: HP 0, starting HP 0, no items,
 never take a turn, and every action aimed at them is masked. To the network
 they look like players who are already out (hp_start 0 tells them apart).
+
+Each observation ends with a recent-events block: what every other seat did
+since this seat's last turn ended (shots, damage, item uses), plus the shells
+spent in that time. Only public information goes in.
 """
 import random
 
@@ -39,6 +43,12 @@ SEATS = 4  # fixed table size; fewer players leave seats empty
 UNTARGETED = [SAW, GLASS, CIGS, BEER, PHONE, INVERT, REMOTE]
 STEALABLE = [k for k in range(N_ITEMS) if k not in (ADREN, JAMMER)]  # jammer has its own steal actions
 PER_PLAYER_OBS = 4 + N_ITEMS  # hp, hp_start, jammed, phones used this load, item counts
+# recent events, per other seat: shot self, shot me, shot others, damage to me,
+# damage to others, uses of each item
+SHOT_SELF, SHOT_ME, SHOT_OTHERS, DMG_ME, DMG_OTHERS = range(5)
+RECENT_PER_SEAT = 5 + N_ITEMS
+RECENT_OBS = (SEATS - 1) * RECENT_PER_SEAT + 2  # + live, blank shells spent
+OBS_HIGH = 32
 
 
 def rank_reward(rank, n):
@@ -69,11 +79,11 @@ class BuckshotMPEnv(AECEnv):
         self.A_STEAL_JAM = self.A_STEAL + O * len(STEALABLE)  # 9: steal jammer from j, jam t
         self.n_actions = self.A_STEAL_JAM + O * O         # 44
 
-        obs_len = SEATS * PER_PLAYER_OBS + 5 + MAX_SHELLS  # 65
+        obs_len = SEATS * PER_PLAYER_OBS + 5 + MAX_SHELLS + RECENT_OBS  # 65 + 44 = 109
         self.action_spaces = {a: spaces.Discrete(self.n_actions) for a in self.possible_agents}
         self.observation_spaces = {
             a: spaces.Dict({
-                "observation": spaces.Box(-1, 32, (obs_len,), np.float32),
+                "observation": spaces.Box(-1, OBS_HIGH, (obs_len,), np.float32),
                 "action_mask": spaces.Box(0, 1, (self.n_actions,), np.int8),
             })
             for a in self.possible_agents
@@ -125,6 +135,9 @@ class BuckshotMPEnv(AECEnv):
         self._ev = None
         self.loads = 0
         self.places = {}  # seat -> finishing place (1 = winner), filled as players die
+        # recent[observer][actor]: what actor did since observer's last turn ended
+        self.recent = {s: {x: np.zeros(RECENT_PER_SEAT) for x in self.seats} for s in self.seats}
+        self.spent = {s: np.zeros(2) for s in self.seats}  # live, blank since observer's last turn
         self.shell_deck = []
         self._load_shells()
         self._deal_items()
@@ -164,6 +177,7 @@ class BuckshotMPEnv(AECEnv):
             target = self._rel(a, action - self.A_JAM + 1)
             self._note(kind="jam", item="jammer", target=target)
             self.inv[a][JAMMER] -= 1
+            self._seen(a, 5 + JAMMER)
             self._jam(target)
         elif action < self.A_STEAL_JAM:
             j, k = divmod(action - self.A_STEAL, len(STEALABLE))
@@ -177,6 +191,7 @@ class BuckshotMPEnv(AECEnv):
             self._note(kind="steal_jam", item="jammer", victim=victim, target=target)
             self._steal(a, victim, JAMMER)
             self.inv[a][JAMMER] -= 1
+            self._seen(a, 5 + JAMMER)
             self._jam(target)
 
         ev, self._ev = self._ev, None
@@ -197,6 +212,9 @@ class BuckshotMPEnv(AECEnv):
                 self._deal_items()
             if not keep_turn or self.hp[a] == 0:
                 self.agent_selection = self._next_turn(a)
+            if self.agent_selection != a:  # a's turn is over: its window starts afresh
+                self.recent[a] = {x: np.zeros(RECENT_PER_SEAT) for x in self.seats}
+                self.spent[a] = np.zeros(2)
             if self.steps >= self.max_steps:
                 # survivors tie for the remaining places and share their average reward
                 m = len(alive)
@@ -217,7 +235,14 @@ class BuckshotMPEnv(AECEnv):
         dmg = 2 if self.sawed else 1
         self.sawed = False
         self._note(shell="live" if shell else "blank", damage=dmg if shell else 0)
+        if target == a:
+            self._seen(a, SHOT_SELF)
+        else:
+            self._seen(a, SHOT_ME, SHOT_OTHERS, target)
         if shell == 1:
+            lost = min(dmg, self.hp[target])
+            if target != a:
+                self._seen(a, DMG_ME, DMG_OTHERS, target, lost)
             self.hp[target] = max(0, self.hp[target] - dmg)
             if self.hp[target] == 0:
                 place = len(self._alive()) + 1  # finished behind everyone still alive
@@ -229,6 +254,7 @@ class BuckshotMPEnv(AECEnv):
 
     def _use_item(self, a, k):
         self.inv[a][k] -= 1
+        self._seen(a, 5 + k)
         if k == SAW:
             self.sawed = True
         elif k == GLASS:
@@ -257,17 +283,28 @@ class BuckshotMPEnv(AECEnv):
             self.direction *= -1
         return True
 
+    def _seen(self, actor, i, i_other=None, target=None, n=1):
+        """Count a public event by `actor` for every other seat. With i_other, `target`
+        records it under i and everyone else under i_other (shot me / shot others)."""
+        for s in self.seats:
+            if s != actor:
+                self.recent[s][actor][i if i_other is None or s == target else i_other] += n
+
     def _jam(self, target):
         self.jammed[target] = True
 
     def _steal(self, a, victim, k):
         self.inv[a][ADREN] -= 1
+        self._seen(a, 5 + ADREN)
         self.inv[victim][k] -= 1
         self.inv[a][k] += 1
 
     def _eject(self):
         """Remove the chambered shell. Everyone sees it, so update public counts."""
         shell = self.shells.pop(0)
+        for s in self.seats:
+            if s != self.agent_selection:
+                self.spent[s][1 - shell] += 1  # as everyone saw it come out
         original = shell ^ int(self.current_inverted)
         if original:
             self.pub_live -= 1
@@ -407,7 +444,12 @@ class BuckshotMPEnv(AECEnv):
                 known[i] = float(s)
         public = [self.pub_live, self.pub_blank, float(self.current_inverted),
                   float(self.sawed), float(self.direction > 0)]
-        obs = np.array(per_player + public + known, np.float32)
+        recent = []
+        for off in range(1, SEATS):
+            recent += list(self.recent[agent][self._rel(agent, off)])
+        recent += list(self.spent[agent])
+        recent = np.minimum(recent, OBS_HIGH)
+        obs = np.array(per_player + public + known + list(recent), np.float32)
         return {"observation": obs, "action_mask": self._mask(agent)}
 
     # ---------------------------------------------------------------- helpers

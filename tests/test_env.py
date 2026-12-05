@@ -41,7 +41,7 @@ def test_pettingzoo_api(n):
 def test_fixed_sizes(n):
     env = B.BuckshotMPEnv(n_players=n)
     env.reset(seed=0)
-    assert env.observation_space("p0")["observation"].shape == (65,)
+    assert env.observation_space("p0")["observation"].shape == (109,)
     assert env.n_actions == 44
 
 
@@ -163,6 +163,74 @@ def test_loads_come_from_the_game_batches(n):
         assert sum(env.shells) == env.pub_live and len(env.shells) <= B.MAX_SHELLS
     for k in range(2):
         assert sorted(dealt[k * len(batches):(k + 1) * len(batches)]) == sorted(batches)
+
+
+
+def recent_block(env, agent):
+    """(3 other seats x 14 counters, [live, blank] spent) from agent's observation."""
+    tail = env.observe(agent)["observation"][-B.RECENT_OBS:]
+    return tail[:-2].reshape(B.SEATS - 1, B.RECENT_PER_SEAT), tail[-2:]
+
+
+def test_recent_events_since_my_last_turn():
+    env = B.BuckshotMPEnv(n_players=4)
+    env.reset(seed=4)
+    env.agent_selection = "p1"
+    env.shells = [1, 0, 0, 0, 1]
+    env.pub_live, env.pub_blank = 2, 3
+    for s in env.seats:
+        env.inv[s][:] = 0
+        env.hp[s] = env.hp_start[s] = 4
+    env.inv["p1"][[B.GLASS, B.SAW]] = 1
+    env.inv["p3"][B.BEER] = 1
+    env.jammed["p2"] = True
+    item = lambda k: env.A_ITEM + B.UNTARGETED.index(k)  # noqa: E731
+
+    env.step(item(B.GLASS))
+    env.step(item(B.SAW))
+    env.step(env.A_SHOOT + 3)          # p1 shoots +3 = p0: live, sawed, 2 damage
+    assert env.agent_selection == "p3"  # p2 skipped
+    env.step(item(B.BEER))             # racks a blank
+    env.step(env.A_SHOOT + 0)          # blank on self: keeps the turn
+    env.step(env.A_SHOOT + 1)          # blank at +1 = p0: turn passes
+    assert env.agent_selection == "p0"
+
+    seats, spent = recent_block(env, "p0")
+    p1, p2, p3 = seats                 # offsets +1, +2, +3 from p0
+    assert list(p1[:5]) == [0, 1, 0, 2, 0]
+    assert p1[5 + B.GLASS] == 1 and p1[5 + B.SAW] == 1 and p1[5:].sum() == 2
+    assert not p2.any()
+    assert list(p3[:5]) == [1, 1, 0, 0, 0]
+    assert p3[5 + B.BEER] == 1 and p3[5:].sum() == 1
+    assert list(spent) == [1, 3]
+
+    # p2 saw p1 shoot someone else
+    p2_view, _ = recent_block(env, "p2")
+    assert list(p2_view[2][:5]) == [0, 0, 1, 0, 2]  # p1 is +3 from p2
+    # p1's window started when its turn ended: only p3's moves, and p3 shooting p0 is "others"
+    p1_view, p1_spent = recent_block(env, "p1")
+    p2_, p3_, p0_ = p1_view            # offsets +1, +2, +3 from p1
+    assert not p2_.any() and not p0_.any()
+    assert list(p3_[:5]) == [1, 0, 1, 0, 0] and p3_[5 + B.BEER] == 1
+    assert list(p1_spent) == [0, 3]
+
+
+def test_recent_events_reset_when_turn_ends():
+    env = B.BuckshotMPEnv(n_players=2)
+    env.reset(seed=6)
+    env.agent_selection = "p0"
+    env.shells = [0, 0, 0, 1]
+    env.pub_live, env.pub_blank = 1, 3
+    env.step(env.A_SHOOT + 1)          # p0 shoots p1: blank, turn passes
+    seats, spent = recent_block(env, "p1")
+    assert seats[B.SEATS - 1 - 1][B.SHOT_ME] == 1 and list(spent) == [0, 1]
+    env.step(env.A_SHOOT + 0)          # p1 shoots self: blank, keeps turn, block kept
+    assert recent_block(env, "p1")[0][B.SEATS - 1 - 1][B.SHOT_ME] == 1
+    env.step(env.A_SHOOT + 3)          # p1 shoots p0 (+3 at a 4-seat table): turn passes
+    seats, spent = recent_block(env, "p1")
+    assert not seats.any() and not spent.any()
+    seats, spent = recent_block(env, "p0")
+    assert seats[0][B.SHOT_SELF] == 1 and seats[0][B.SHOT_ME] == 1 and list(spent) == [0, 2]
 
 
 if __name__ == "__main__":
