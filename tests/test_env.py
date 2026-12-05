@@ -150,5 +150,20 @@ def test_logging_off_changes_nothing():
     assert b.events == []
 
 
+@pytest.mark.parametrize("n", [2, 3, 4])
+def test_loads_come_from_the_game_batches(n):
+    """Each deck pass deals every batch for N exactly once, then refills."""
+    env = B.BuckshotMPEnv(n_players=n)
+    env.reset(seed=5)
+    batches = B.SHELL_BATCHES[n]
+    dealt = [(env.pub_live, env.pub_blank)]
+    for _ in range(2 * len(batches) - 1):
+        env._load_shells()
+        dealt.append((env.pub_live, env.pub_blank))
+        assert sum(env.shells) == env.pub_live and len(env.shells) <= B.MAX_SHELLS
+    for k in range(2):
+        assert sorted(dealt[k * len(batches):(k + 1) * len(batches)]) == sorted(batches)
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
