@@ -28,6 +28,13 @@ HP_RANGE = {2: (3, 4), 3: (4, 5), 4: (3, 5)}
 ITEM_RANGE = {2: (2, 4), 3: (3, 5), 4: (3, 4)}
 INV_SIZE = 8
 MAX_SHELLS = 8
+# (live, blank) per load, from MAIN_sequence_batch_array_for_N in mp_main.tscn.
+# Drawn without replacement; the deck refills once it runs out (MakeSequenceCopies).
+SHELL_BATCHES = {
+    2: [(1, 2), (2, 1), (2, 2), (3, 2), (1, 1), (2, 3), (3, 3), (3, 1), (4, 2)],
+    3: [(2, 3), (3, 2), (3, 3), (4, 3), (2, 2), (3, 4), (4, 4), (4, 2), (3, 1), (1, 1)],
+    4: [(3, 4), (3, 2), (3, 3), (4, 3), (2, 2), (3, 4), (4, 4), (4, 2), (3, 1), (2, 1)],
+}
 SEATS = 4  # fixed table size; fewer players leave seats empty
 UNTARGETED = [SAW, GLASS, CIGS, BEER, PHONE, INVERT, REMOTE]
 STEALABLE = [k for k in range(N_ITEMS) if k not in (ADREN, JAMMER)]  # jammer has its own steal actions
@@ -118,6 +125,7 @@ class BuckshotMPEnv(AECEnv):
         self._ev = None
         self.loads = 0
         self.places = {}  # seat -> finishing place (1 = winner), filled as players die
+        self.shell_deck = []
         self._load_shells()
         self._deal_items()
 
@@ -284,9 +292,10 @@ class BuckshotMPEnv(AECEnv):
             return nxt
 
     def _load_shells(self):
-        # TODO: swap in the real sequence batches (amount_shell_live/blank in the .tres)
-        total = self.rng.randint(2, MAX_SHELLS)
-        live = self.rng.randint(1, total - 1)
+        if not self.shell_deck:
+            self.shell_deck = list(SHELL_BATCHES[self.N])
+        live, blank = self.shell_deck.pop(self.rng.randrange(len(self.shell_deck)))
+        total = live + blank
         self.shells = [1] * live + [0] * (total - live)
         self.rng.shuffle(self.shells)
         self.pub_live, self.pub_blank = live, total - live  # announced at load
