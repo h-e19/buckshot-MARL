@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import buckshot_env as B  # noqa: E402
 from marl.policies.bots import RandomPolicy  # noqa: E402
 from marl.runner import Runner  # noqa: E402
+from marl.types import env_dims  # noqa: E402
 
 
 def learning_random(name, seed):
@@ -42,7 +43,7 @@ def test_selfplay_chains_are_consistent():
             assert a.reward == 0.0, "rewards only arrive when the seat's game ends"
         for t in chain:
             assert t.mask[t.action] == 1
-            assert len(t.obs) == 65 and len(t.mask) == 44
+            assert (len(t.obs), len(t.mask)) == env_dims(B.BuckshotMPEnv())
 
 
 def test_final_rewards_match_places_and_sum_to_zero():
