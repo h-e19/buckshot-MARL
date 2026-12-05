@@ -153,14 +153,14 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
 
 <h3><span class="n">2.1</span>Observation, action, reward</h3>
 <div class="grid3">
-  <div class="card"><h4 style="margin-top:0">Observation</h4><p>What the agent sees: 106 numbers. HP, items, shells left, what it knows about the chamber, and what everyone did since its last turn.</p></div>
+  <div class="card"><h4 style="margin-top:0">Observation</h4><p>What the agent sees: 109 numbers. HP, items, shells left, what it knows about the chamber, and what everyone did since its last turn.</p></div>
   <div class="card"><h4 style="margin-top:0">Action</h4><p>One of 44 moves: shoot self, shoot +2, use beer, steal saw from +1…</p></div>
   <div class="card"><h4 style="margin-top:0">Reward</h4><p>A score by finishing place, in even steps. 4 players: +1, +⅓, −⅓, −1. 3 players: +1, 0, −1. 2 players: +1, −1. Nothing else is rewarded.</p></div>
 </div>
 
 <h3><span class="n">2.2</span>The policy is a neural network</h3>
-<p>The <b>policy</b> is the agent's brain: a function from observation to "how likely am I to pick each action". We use a small neural network: 106 numbers in, a few layers of a couple of hundred units, 44 scores out. The scores become probabilities (a <em>softmax</em>), and the agent samples a move from them.</p>
-<pre><code>observation (106) ──► [256 units] ──► [256 units] ──► 44 scores ──► mask illegal ──► probabilities ──► pick</code></pre>
+<p>The <b>policy</b> is the agent's brain: a function from observation to "how likely am I to pick each action". We use a small neural network: 109 numbers in, a few layers of a couple of hundred units, 44 scores out. The scores become probabilities (a <em>softmax</em>), and the agent samples a move from them.</p>
+<pre><code>observation (109) ──► [256 units] ──► [256 units] ──► 44 scores ──► mask illegal ──► probabilities ──► pick</code></pre>
 
 <h3><span class="n">2.3</span>Learning = make good moves more likely</h3>
 <p>After a game, look at every move the agent made. If things went <b>better than expected</b> after a move, raise that move's probability in that situation. If worse, lower it. Do this over millions of moves and the network ends up with good habits. That's the whole idea of <em>policy-gradient</em> methods like PPO.</p>
@@ -463,11 +463,11 @@ for iteration in range(N):
 <div class="card tablewrap"><table>
   <tr><th>Part</th><th>Numbers</th><th>Contents</th></tr>
   <tr><td>Table state (existing)</td><td>65</td><td>HP, items, jams, phones used, shell counts, flags, known shells</td></tr>
-  <tr><td>Per other seat (+1, +2, +3)</td><td>3 × 13</td><td>Since my last turn: shot themselves, shot me, shot someone else, damage dealt, uses of each of the 9 items</td></tr>
+  <tr><td>Per other seat (+1, +2, +3)</td><td>3 × 14</td><td>Since my last turn: shot themselves, shot me, shot someone else, damage to me, damage to others, uses of each of the 9 items</td></tr>
   <tr><td>Shells since my last turn</td><td>2</td><td>Live and blank shells fired or racked</td></tr>
-  <tr><td><b>Total</b></td><td><b>106</b></td><td></td></tr>
+  <tr><td><b>Total</b></td><td><b>109</b></td><td></td></tr>
 </table></div>
-<p>It's built in the env from the event log we already record, and reset for a seat each time that seat moves. Being seat-relative like everything else, one network still plays any seat.</p>
+<p>It's counted in the env as moves happen (with event logging on or off), and reset for a seat when its turn ends, so it survives that seat's own item use mid-turn. Being seat-relative like everything else, one network still plays any seat.</p>
 
 <h3><span class="n">8.2</span>Action masking, precisely</h3>
 <p>Every algorithm here uses the mask the same three ways. Getting any one wrong is a silent bug:</p>
@@ -487,7 +487,7 @@ for iteration in range(N):
 </ol>
 <div class="card tablewrap"><table>
   <tr><th>Setting</th><th>Starting point</th><th>Meaning</th></tr>
-  <tr><td>Network</td><td>MLP 2 × 256, separate policy and value heads</td><td>Plenty for 106 inputs</td></tr>
+  <tr><td>Network</td><td>MLP 2 × 256, separate policy and value heads</td><td>Plenty for 109 inputs</td></tr>
   <tr><td>Learning rate</td><td>2.5e-4, decaying</td><td>Step size of each nudge</td></tr>
   <tr><td>γ (discount)</td><td>0.995</td><td>How much the end result counts for early moves; games are short, so near 1</td></tr>
   <tr><td>GAE λ</td><td>0.95</td><td>Blend of short- vs long-run credit</td></tr>
@@ -669,7 +669,7 @@ for iteration in range(N):
   <tr><td>Player counts trained on</td><td>4 only · mix of 2/3/4</td><td>Develop on 2, train on 4</td></tr>
   <tr><td>Our own framework vs a library</td><td>Own (CleanRL-based) · SB3 for stage 1 · RLlib</td><td>Own framework</td></tr>
   <tr><td>Experiment tracking</td><td>TensorBoard (local) · W&amp;B (account, nicer comparisons)</td><td>W&amp;B: it collects runs from all three laptops in one place</td></tr>
-  <tr><td>Recent-events contents</td><td>The 41-number block in 8.1 · more or less detail</td><td>As in 8.1</td></tr>
+  <tr><td>Recent-events contents</td><td>The 44-number block in 8.1 · more or less detail</td><td>As in 8.1</td></tr>
   <tr><td>Shell loads</td><td>Wait for real numbers · start with the placeholder</td><td>Start building now, swap before long runs</td></tr>
   <tr><td>Compute</td><td>Three laptops · a GPU machine or cloud</td><td>Three laptops, each running its own experiments in parallel</td></tr>
 </table></div>

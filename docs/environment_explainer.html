@@ -9,7 +9,7 @@
   --bg:#f7f5f0; --surface:#ffffff; --ink:#1d1b18; --muted:#6b665d; --line:#e3ded3;
   --live:#c2412d; --blank:#3a6ea5; --accent:#b7791f; --good:#2f7d4f; --warn:#a6501a;
   --c-shoot:#c2412d; --c-item:#b7791f; --c-jam:#7a4fb3; --c-steal:#2f7d4f; --c-stealjam:#2a8a8a;
-  --c-self:#3a6ea5; --c-opp:#8a8378; --c-pub:#b7791f; --c-known:#7a4fb3;
+  --c-self:#3a6ea5; --c-opp:#8a8378; --c-pub:#b7791f; --c-known:#7a4fb3; --c-recent:#2f7d4f;
   --code-bg:#f0ece3;
 }
 @media (prefers-color-scheme: dark){
@@ -17,7 +17,7 @@
     --bg:#16151a; --surface:#1f1e24; --ink:#ece9e2; --muted:#a29d93; --line:#34323a;
     --live:#ef6b55; --blank:#6ea3dc; --accent:#e0a84a; --good:#5fbf86; --warn:#e58a4f;
     --c-shoot:#ef6b55; --c-item:#e0a84a; --c-jam:#a985e0; --c-steal:#5fbf86; --c-stealjam:#4fc2c2;
-    --c-self:#6ea3dc; --c-opp:#8f8a80; --c-pub:#e0a84a; --c-known:#a985e0;
+    --c-self:#6ea3dc; --c-opp:#8f8a80; --c-pub:#e0a84a; --c-known:#a985e0; --c-recent:#5fbf86;
     --code-bg:#2a2930;
   }
 }
@@ -25,7 +25,7 @@
   --bg:#16151a; --surface:#1f1e24; --ink:#ece9e2; --muted:#a29d93; --line:#34323a;
   --live:#ef6b55; --blank:#6ea3dc; --accent:#e0a84a; --good:#5fbf86; --warn:#e58a4f;
   --c-shoot:#ef6b55; --c-item:#e0a84a; --c-jam:#a985e0; --c-steal:#5fbf86; --c-stealjam:#4fc2c2;
-  --c-self:#6ea3dc; --c-opp:#8f8a80; --c-pub:#e0a84a; --c-known:#a985e0;
+  --c-self:#6ea3dc; --c-opp:#8f8a80; --c-pub:#e0a84a; --c-known:#a985e0; --c-recent:#5fbf86;
   --code-bg:#2a2930;
 }
 *{box-sizing:border-box}
@@ -113,7 +113,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
   <div class="fact"><b>1 round</b><span>= 1 episode, last one alive wins</span></div>
   <div class="fact"><b>Turn-based</b><span>PettingZoo AEC: one agent acts at a time</span></div>
   <div class="fact"><b>+1 … −1</b><span>by finishing place. Nothing else is rewarded</span></div>
-  <div class="fact"><b>65</b><span>numbers in each observation, any player count</span></div>
+  <div class="fact"><b>109</b><span>numbers in each observation, any player count</span></div>
   <div class="fact"><b>44</b><span>discrete actions, filtered by a mask</span></div>
 </div>
 
@@ -249,7 +249,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
 <div class="bar" id="obsbar"></div>
 <div class="legend">
   <span><i style="background:var(--c-self)"></i>you</span><span><i style="background:var(--c-opp)"></i>other players</span>
-  <span><i style="background:var(--c-pub)"></i>public table state</span><span><i style="background:var(--c-known)"></i>your private shell knowledge</span>
+  <span><i style="background:var(--c-pub)"></i>public table state</span><span><i style="background:var(--c-known)"></i>your private shell knowledge</span><span><i style="background:var(--c-recent)"></i>recent events</span>
 </div>
 <div class="cells" id="obscells"></div>
 <div class="card" style="margin-top:18px">
@@ -258,6 +258,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
     <li><b>Per player (13 numbers):</b> current HP, starting HP, jammed (0/1, only while their skip is still to come), phones used since the last reload, then counts of the 9 items. Dead players stay in the list with HP 0.</li>
     <li><b>Public (5):</b> live shells left, blanks left, chamber inverted (0/1), saw active (0/1), direction is clockwise (0/1).</li>
     <li><b>Known shells (8):</b> one slot per shell position from the chamber back. <code>-1</code> unknown, <code>0</code> blank, <code>1</code> live.</li>
+    <li><b>Recent events (44):</b> what happened since your last turn ended. For each other seat (14): shot themselves, shot you, shot someone else, damage to you, damage to others, then uses of each of the 9 items. Then live and blank shells spent (fired or racked). Your own moves aren't counted, and only public facts go in: a glass use shows, what it revealed doesn't.</li>
   </ul>
 </div>
 <div class="callout"><b>What's not in the observation: some of the history</b>Most of the history is already summed up in the current numbers. Every fired or racked shell drops the public counts, so "they peeked, then shot themselves" tells you nothing new: that shell is gone and the counts already say what it was. A glass only ever reveals the chamber, which is always fired before the next player acts. Three things are actually lost:
@@ -266,7 +267,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
 <li><b>How that player has acted since.</b> Sawing without a glass, or shooting themselves at bad odds, after a phone is evidence about the shells still in the gun.</li>
 <li><b>Whether a jammed player has already sat out.</b> <em>Fixed:</em> the flag now clears the moment the skip happens.</li>
 </ul>
-<em>Now in the observation:</em> a per-player "phones used this load" count, so the agent at least knows who holds a secret. What they did afterwards is still only available to a recurrent policy.</div>
+<em>Now in the observation:</em> a per-player "phones used this load" count, so the agent at least knows who holds a secret, and the recent-events block, which shows what everyone did since your last turn. Anything older than that still needs a recurrent policy.</div>
 
 <!-- 6 -->
 <h2 id="act"><span class="n">6</span>What an agent can do (actions)</h2>
@@ -368,6 +369,12 @@ Phone only looks at shell 3 onward. The saw survives beer. Stolen items are used
     ["live left","blanks left","chamber inverted","saw active","clockwise"].forEach(f=>cells.push({i:i++,t:f,c:"--c-pub"}));
     blocks.push({label:"known shells (8)",size:8,c:"--c-known"});
     for(let k=0;k<8;k++)cells.push({i:i++,t:k===0?"shell 1 (chamber)":"shell "+(k+1),c:"--c-known"});
+    for(let p=1;p<4;p++){
+      blocks.push({label:"recent +"+p+" (14)",size:14,c:"--c-recent"});
+      ["shot self","shot you","shot others","dmg to you","dmg to others",...ITEMS.map(t=>t+" used")].forEach(f=>cells.push({i:i++,t:"+"+p+" "+f,c:"--c-recent"}));
+    }
+    blocks.push({label:"spent (2)",size:2,c:"--c-recent"});
+    ["live spent","blanks spent"].forEach(f=>cells.push({i:i++,t:f,c:"--c-recent"}));
     return {blocks,cells};
   }
   function actLayout(N){
