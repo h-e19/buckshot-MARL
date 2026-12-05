@@ -1,0 +1,33 @@
+# PPO self-play: one network in every seat.
+# Run with:  python -m marl.train configs/selfplay_ppo.toml
+
+[run]
+algo = "ppo"
+laptop = "lap1"            # change per laptop: lap1 / lap2 / lap3
+seed = 0
+total_moves = 20_000_000   # decisions made by the learning network
+threads = 2                # torch threads; keep low when running several jobs per laptop
+store = "runs"             # checkpoints and logs go to <store>/<run name>/
+checkpoint_every = 1_000_000
+eval_every = 250_000
+eval_games = 400           # vs 3 random players; a random player wins 25%
+wandb = false              # true once the shared W&B project exists
+wandb_project = "buckshot-marl"
+
+[env]
+n_players = 4
+n_games = 64               # games played side by side
+max_steps = 500
+
+[ppo]                      # starting points to tune, not answers
+hidden = [256, 256]
+lr = 3e-4
+gamma = 0.99
+gae_lambda = 0.95
+clip = 0.2
+epochs = 4
+minibatch = 1024
+rollout = 8192
+vf_coef = 0.5
+ent_coef = 0.01
+max_grad_norm = 0.5
