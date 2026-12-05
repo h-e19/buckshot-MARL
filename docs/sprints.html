@@ -189,6 +189,7 @@ class Learner(Protocol):
       <li>Recent-events block: per other seat, since my last turn: shot self, shot me, shot others, damage to me, damage to others, 9 item uses; plus live/blank shells spent. Obs 65 → 109. Extend <code>tests/test_env.py</code> to cover it.</li>
       <li>Real shell loads from the game files (GDRE Tools on your own copy).</li>
       <li>Random bot and heuristic bot.</li>
+      <li>Retaliation and grudge ratios in <code>behavior.py</code>: do agents shoot back at whoever shot them?</li>
       <li><code>evaluate.py</code>: tournaments with rotated seats and lineups, openskill ratings, <code>behavior.py</code> summary.</li>
     </ul>
     <dl><dt>Done when</dt><dd>Env tests pass at 109 inputs. Heuristic clearly out-rates random.</dd>
@@ -221,7 +222,7 @@ class Learner(Protocol):
     <ul>
       <li><code>league.py</code>: checkpoint pool and seating sampler (about 50% latest learner, 40% past snapshots, 10% heuristic bot).</li>
       <li>Hook scheduled evaluation into the training loop.</li>
-      <li>Log behaviour metrics (self-shot curve, leader and weakest targeting) during training.</li>
+      <li>Log behaviour metrics (self-shot curve, leader and weakest targeting, retaliation and grudge) during training.</li>
     </ul>
     <dl><dt>Done when</dt><dd>B and C can turn on the pool from a config. Eval runs on a schedule.</dd>
     <dt>Watch</dt><dd>B needs the pool mid-sprint: ship a minimal version early.</dd></dl></div>

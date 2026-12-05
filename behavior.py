@@ -83,6 +83,8 @@ def summarize(games, labels=None):
     self_shots = defaultdict(lambda: [0, 0])          # p_live bin -> [self, total shots]
     leader_hit, leader_exp, other_shots = 0.0, 0.0, 0
     weakest_hit, weakest_exp = 0.0, 0.0
+    revenge_hit, revenge_exp, revenge_n = 0.0, 0.0, 0
+    grudge_hit, grudge_exp, grudge_n = 0.0, 0.0, 0
     aggression = defaultdict(Counter)                 # actor label -> Counter(target label)
     item_use = defaultdict(Counter)                   # actor label -> Counter(item)
     actions_by = Counter()
@@ -99,6 +101,32 @@ def summarize(games, labels=None):
                 place_n[lab(m, s)] += 1
                 wins[lab(m, s)] += p == 1
             first_wins += end["places"].get(start["first"]) == 1
+
+        shot_at_since = defaultdict(set)   # seat -> who shot at it since its last turn
+        shot_at_total = defaultdict(Counter)  # seat -> shots aimed at it this game, by shooter
+        window, prev = set(), None         # shooters to answer this turn, if any
+        for e in acts:
+            a = e["actor"]
+            if a != prev:                  # a new turn starts
+                window, shot_at_since[a] = shot_at_since[a], set()
+            prev = a
+            if e["kind"] == "shoot" and e["target"] != a:
+                opps = [s for s in e["hp"] if s != a]
+                if window:                 # first shot at an opponent after being shot at
+                    back = [s for s in opps if s in window]
+                    if back:
+                        revenge_n += 1
+                        revenge_hit += e["target"] in back
+                        revenge_exp += len(back) / len(opps)
+                    window = set()
+                c = shot_at_total[a]
+                if len({c[s] for s in opps}) > 1:  # someone has shot at a more than the rest
+                    top = max(c[s] for s in opps)
+                    grudge_n += 1
+                    grudge_hit += c[e["target"]] == top
+                    grudge_exp += sum(c[s] == top for s in opps) / len(opps)
+                shot_at_since[e["target"]].add(a)
+                shot_at_total[e["target"]][a] += 1
 
         for e in acts:
             who = lab(m, e["actor"])
@@ -137,6 +165,12 @@ def summarize(games, labels=None):
     out["leader_targeting_ratio"] = leader_hit / leader_exp if leader_exp else None
     out["weakest_targeting_ratio"] = weakest_hit / weakest_exp if weakest_exp else None
     out["shots_at_others"] = other_shots
+    # >1 means a seat shot at since its last turn shoots back at a shooter more than chance
+    out["retaliation_ratio"] = revenge_hit / revenge_exp if revenge_exp else None
+    out["retaliation_shots"] = revenge_n
+    # >1 means seats shoot whoever has shot at them most this game more than chance
+    out["grudge_ratio"] = grudge_hit / grudge_exp if grudge_exp else None
+    out["grudge_shots"] = grudge_n
     out["aggression"] = {k: dict(v) for k, v in sorted(aggression.items())}
     out["item_use_per_100_actions"] = {
         k: {i: round(100 * c / actions_by[k], 2) for i, c in v.most_common()} for k, v in sorted(item_use.items())
@@ -156,6 +190,9 @@ def print_report(s):
     lt, wt = s["leader_targeting_ratio"], s["weakest_targeting_ratio"]
     print(f"targeting vs random (1.0 = no preference): leader {lt:.2f}  weakest {wt:.2f}  "
           f"over {s['shots_at_others']} shots at others")
+    rr, gr = s["retaliation_ratio"], s["grudge_ratio"]
+    print(f"shooting back (1.0 = chance): retaliation {rr:.2f} over {s['retaliation_shots']} shots  "
+          f"grudge {gr:.2f} over {s['grudge_shots']} shots")
     print("aggression (shots, jams, steals) actor -> target:")
     for k, v in s["aggression"].items():
         print(f"  {k:>10} -> " + ", ".join(f"{t}: {c}" for t, c in sorted(v.items())))
