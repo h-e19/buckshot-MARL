@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buckshot Training Plan</title>
+<style>
+:root{
+  --bg:#f7f5f0; --surface:#ffffff; --ink:#1d1b18; --muted:#6b665d; --line:#e3ded3;
+  --accent:#b7791f; --good:#2f7d4f; --warn:#a6501a; --bad:#c2412d; --info:#3a6ea5; --purple:#7a4fb3; --teal:#2a8a8a;
+  --code-bg:#f0ece3; --tint:#faf3e6;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16151a; --surface:#1f1e24; --ink:#ece9e2; --muted:#a29d93; --line:#34323a;
+    --accent:#e0a84a; --good:#5fbf86; --warn:#e58a4f; --bad:#ef6b55; --info:#6ea3dc; --purple:#a985e0; --teal:#4fc2c2;
+    --code-bg:#2a2930; --tint:#2a2620;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16151a; --surface:#1f1e24; --ink:#ece9e2; --muted:#a29d93; --line:#34323a;
+  --accent:#e0a84a; --good:#5fbf86; --warn:#e58a4f; --bad:#ef6b55; --info:#6ea3dc; --purple:#a985e0; --teal:#4fc2c2;
+  --code-bg:#2a2930; --tint:#2a2620;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:40px 16px 90px}
+h1{font-size:2.15rem;line-height:1.15;margin:0 0 .4em;letter-spacing:-.01em}
+.part{margin:3.4em 0 0;padding-top:1.2em;border-top:2px solid var(--line)}
+.part .kicker{font-size:.78rem;text-transform:uppercase;letter-spacing:.09em;color:var(--accent);font-weight:700}
+.part h2{font-size:1.7rem;margin:.15em 0 .3em;letter-spacing:-.01em}
+.part > p.intro{color:var(--muted);font-size:1.05rem;margin-top:0}
+h3{font-size:1.2rem;margin:2em 0 .4em}
+h3 .n{color:var(--accent);margin-right:.35em;font-variant-numeric:tabular-nums}
+h4{font-size:1rem;margin:1.2em 0 .3em}
+p{margin:.5em 0 .9em}
+.lede{font-size:1.12rem;color:var(--muted);max-width:62ch}
+code{font:.87em/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--code-bg);padding:.1em .35em;border-radius:4px}
+pre{background:var(--code-bg);border-radius:10px;padding:14px 16px;overflow-x:auto;font:.84rem/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;margin:12px 0}
+pre code{background:none;padding:0;font-size:inherit}
+pre .c{color:var(--muted)}
+.muted{color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+.card > :first-child{margin-top:0} .card > :last-child{margin-bottom:0}
+.callout{border-left:4px solid var(--accent);background:var(--surface);padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0}
+.callout.warn{border-color:var(--warn)} .callout.good{border-color:var(--good)} .callout.info{border-color:var(--info)}
+.callout > b:first-child{display:block;margin-bottom:2px}
+.callout ul{margin:.3em 0 0;padding-left:1.15em}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+.tablewrap{overflow-x:auto}
+.ok{color:var(--good);font-weight:600} .meh{color:var(--warn);font-weight:600} .no{color:var(--bad);font-weight:600}
+svg text{fill:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+svg .m{fill:var(--muted)}
+.svgwrap{overflow-x:auto}
+.svgwrap svg{display:block;width:100%;min-width:600px;height:auto}
+nav.toc{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:24px 0;font-size:.93rem}
+nav.toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:28px}
+nav.toc li{break-inside:avoid;margin:2px 0}
+nav.toc a{color:var(--ink);text-decoration:none;border-bottom:1px dotted var(--line)}
+nav.toc a:hover{border-bottom-color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pill{display:inline-block;font-size:.72rem;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);margin-right:4px;vertical-align:1px}
+.pill.easy{border-color:var(--good);color:var(--good)} .pill.mid{border-color:var(--accent);color:var(--accent)} .pill.hard{border-color:var(--bad);color:var(--bad)}
+.phase{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0;position:relative}
+.phase h4{margin:0 0 6px;font-size:1.05rem;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.phase h4 .num{background:var(--ink);color:var(--bg);border-radius:6px;padding:0 8px;font-size:.85rem}
+.phase dl{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;margin:8px 0 0;font-size:.93rem}
+.phase dt{color:var(--muted);font-weight:600}
+.phase dd{margin:0}
+.glossary dt{font-weight:700;margin-top:10px}
+.glossary dd{margin:2px 0 0 0;color:var(--ink)}
+.status{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:18px 0}
+.status div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:.9rem}
+.status b{display:block;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em}
+.status .done b{color:var(--good)} .status .todo b{color:var(--warn)}
+@media (max-width:700px){ .grid2,.grid3{grid-template-columns:1fr} nav.toc ol{columns:1} h1{font-size:1.75rem} .phase dl{grid-template-columns:1fr} }
+footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+
+<h1>From environment to emergent behaviour: the training plan</h1>
+<p class="lede">The whole plan for training agents in the Buckshot environment, from "what is reinforcement learning" up to several different learning agents adapting to each other. Read top to bottom: each part assumes only the parts before it.</p>
+
+<div class="status">
+  <div class="done"><b>Done</b>Environment: 4 seats, seat-relative, masked actions, place-based rewards</div>
+  <div class="done"><b>Done</b>Behaviour log (<code>env.events</code>) and <code>behavior.py</code> stats</div>
+  <div class="todo"><b>To do</b>Real shell-load numbers from the game files</div>
+  <div class="todo"><b>To do</b>Push access to GitHub (403 for this machine's account)</div>
+  <div class="todo"><b>To do</b>Recent-events block in the observation (8.1)</div>
+  <div class="todo"><b>To do</b>Everything in this plan from Part 3 onward</div>
+</div>
+
+<nav class="toc" aria-label="Contents">
+<ol>
+  <li><a href="#p1">The big picture</a></li>
+  <li><a href="#p2">Reinforcement learning in plain words</a></li>
+  <li><a href="#p3">What changes with several agents</a></li>
+  <li><a href="#p4">The toolbox: libraries</a></li>
+  <li><a href="#p5">The architecture</a></li>
+  <li><a href="#p6">The training loop</a></li>
+  <li><a href="#p7">The tricky part: turns and transitions</a></li>
+  <li><a href="#p8">The algorithms: PPO, DQN, NFSP, ES</a></li>
+  <li><a href="#p9">Opponents and the league</a></li>
+  <li><a href="#p10">Measuring strength and behaviour</a></li>
+  <li><a href="#p11">Roadmap: phases and time budgets</a></li>
+  <li><a href="#p12">Decisions for you</a></li>
+  <li><a href="#p13">Glossary</a></li>
+</ol>
+</nav>
+
+<!-- ============================================================ PART 1 -->
+<section class="part" id="p1">
+<div class="kicker">Part 1 · Easy</div>
+<h2>The big picture</h2>
+<p class="intro">What the finished system does, in one paragraph and one picture.</p>
+<p>We have a game (the environment). We'll build <b>agents</b>: small neural networks that look at the table and pick a move. Agents play each other thousands of times a minute. After each batch of games, every agent that's <em>learning</em> adjusts itself so that moves which led to good finishes become more likely. Over time they get stronger. Once we have several strong agents of different kinds, we put them at the same table, let them all keep learning, and watch what <b>behaviour emerges</b>: alliances, picking on the leader, exploiting each other's habits.</p>
+<div class="card svgwrap">
+<svg viewBox="0 0 760 170" role="img" aria-label="Play, learn, repeat, then observe">
+  <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+  <g fill="none" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#a1)">
+    <path d="M175,70 L225,70"/><path d="M395,70 L445,70"/>
+    <path d="M530,100 C530,150 120,150 100,105"/>
+    <path d="M615,70 L650,70"/>
+  </g>
+  <rect x="20" y="40" width="155" height="62" rx="12" fill="var(--surface)" stroke="var(--info)"/>
+  <text x="97" y="66" text-anchor="middle" font-size="15" font-weight="600">Play</text>
+  <text x="97" y="86" text-anchor="middle" font-size="12" class="m">many games at once</text>
+  <rect x="225" y="40" width="170" height="62" rx="12" fill="var(--surface)" stroke="var(--accent)"/>
+  <text x="310" y="66" text-anchor="middle" font-size="15" font-weight="600">Record</text>
+  <text x="310" y="86" text-anchor="middle" font-size="12" class="m">what each agent saw/did/got</text>
+  <rect x="445" y="40" width="170" height="62" rx="12" fill="var(--surface)" stroke="var(--good)"/>
+  <text x="530" y="66" text-anchor="middle" font-size="15" font-weight="600">Learn</text>
+  <text x="530" y="86" text-anchor="middle" font-size="12" class="m">nudge the networks</text>
+  <rect x="650" y="40" width="95" height="62" rx="12" fill="var(--surface)" stroke="var(--purple)"/>
+  <text x="697" y="66" text-anchor="middle" font-size="15" font-weight="600">Observe</text>
+  <text x="697" y="86" text-anchor="middle" font-size="12" class="m">ratings, behaviour</text>
+  <text x="315" y="160" text-anchor="middle" font-size="12" class="m">repeat thousands of times</text>
+</svg>
+</div>
+<p>Everything in this document is detail on those four boxes.</p>
+</section>
+
+<!-- ============================================================ PART 2 -->
+<section class="part" id="p2">
+<div class="kicker">Part 2 · Easy</div>
+<h2>Reinforcement learning in plain words</h2>
+<p class="intro">Five ideas, each one sentence plus an example from our game.</p>
+
+<h3><span class="n">2.1</span>Observation, action, reward</h3>
+<div class="grid3">
+  <div class="card"><h4 style="margin-top:0">Observation</h4><p>What the agent sees: 106 numbers. HP, items, shells left, what it knows about the chamber, and what everyone did since its last turn.</p></div>
+  <div class="card"><h4 style="margin-top:0">Action</h4><p>One of 44 moves: shoot self, shoot +2, use beer, steal saw from +1…</p></div>
+  <div class="card"><h4 style="margin-top:0">Reward</h4><p>A score by finishing place, in even steps. 4 players: +1, +⅓, −⅓, −1. 3 players: +1, 0, −1. 2 players: +1, −1. Nothing else is rewarded.</p></div>
+</div>
+
+<h3><span class="n">2.2</span>The policy is a neural network</h3>
+<p>The <b>policy</b> is the agent's brain: a function from observation to "how likely am I to pick each action". We use a small neural network: 106 numbers in, a few layers of a couple of hundred units, 44 scores out. The scores become probabilities (a <em>softmax</em>), and the agent samples a move from them.</p>
+<pre><code>observation (106) ──► [256 units] ──► [256 units] ──► 44 scores ──► mask illegal ──► probabilities ──► pick</code></pre>
+
+<h3><span class="n">2.3</span>Learning = make good moves more likely</h3>
+<p>After a game, look at every move the agent made. If things went <b>better than expected</b> after a move, raise that move's probability in that situation. If worse, lower it. Do this over millions of moves and the network ends up with good habits. That's the whole idea of <em>policy-gradient</em> methods like PPO.</p>
+
+<h3><span class="n">2.4</span>"Better than expected" needs a judge: the value network</h3>
+<p>A second output of the network, the <b>value</b>, guesses "how well will I finish from here?" (a number from −1 to +1). It turns a raw result into a useful signal: coming 2nd from a hopeless position is <em>good</em>, coming 2nd with full HP and a known live shell in hand is <em>bad</em>. The difference between what happened and what the value expected is called the <b>advantage</b>.</p>
+
+<h3><span class="n">2.5</span>The mask stops impossible moves</h3>
+<p>Most of the 44 moves are illegal at any moment. The env gives a mask (1 = legal). Before picking, we set illegal moves' scores to −∞ so their probability is exactly 0. The agent never has to <em>learn</em> the rules, and never gets punished for breaking them.</p>
+
+<div class="callout info"><b>That's enough RL to follow the rest.</b> Part 8 comes back to the details: exactly how PPO, DQN, NFSP and ES learn.</div>
+</section>
+
+<!-- ============================================================ PART 3 -->
+<section class="part" id="p3">
+<div class="kicker">Part 3 · Easy → medium</div>
+<h2>What changes with several agents</h2>
+<p class="intro">Single-agent RL assumes the world stays the same. Ours doesn't: the other players are learning too.</p>
+
+<h3><span class="n">3.1</span>Self-play: one network, four seats</h3>
+<p>The simplest multi-agent setup: the <b>same network</b> plays all four seats. Each seat sees the table from its own point of view ("I'm row 0"), so the one network is always trying to win <em>for the seat it's playing</em>. Every game gives four separate lessons, one per seat.</p>
+
+<h3><span class="n">3.2</span>Why the average reward is useless (and what to watch instead)</h3>
+<p>Rewards across a table always add to zero (+1, +⅓, −⅓, −1). In self-play, every seat is the same network, so the average reward is always ~0, even while it's getting much stronger. Learning still works, because each seat's moves get credit separately. But you need other ways to see progress: win rate against fixed bots, and ratings against older versions (Part 10).</p>
+
+<h3><span class="n">3.3</span>The moving-target problem</h3>
+<p>When your opponents learn, the "right" move changes. A trick that works today stops working once opponents adapt. This causes two classic failures:</p>
+<div class="grid2">
+  <div class="card"><h4 style="margin-top:0">Going in circles</h4><p>Strategy A beats B, B beats C, C beats A. Pure self-play can chase that loop forever without getting better overall.</p></div>
+  <div class="card"><h4 style="margin-top:0">Forgetting</h4><p>Having learned to beat the current opponent, the agent forgets how to beat older styles, and loses to them again.</p></div>
+</div>
+<p>Fix for both: keep a <b>pool of past versions</b> and mix them in as opponents (Part 9).</p>
+
+<h3><span class="n">3.4</span>Heterogeneous agents: the goal</h3>
+<p>Instead of one shared network, each seat can be a <em>different</em> agent: a PPO network, a DQN, an NFSP agent, maybe an evolved (ES) one. If they all keep learning at the same table, each one is adapting to the others. That's where emergent behaviour comes from, and it's the main research goal.</p>
+</section>
+
+<!-- ============================================================ PART 4 -->
+<section class="part" id="p4">
+<div class="kicker">Part 4 · Medium</div>
+<h2>The toolbox: libraries</h2>
+<p class="intro">What exists, what each is good at, and what we'll actually use.</p>
+
+<div class="card tablewrap"><table>
+  <tr><th>Library</th><th>What it does</th><th>Fit</th><th>Why</th></tr>
+  <tr><td><b>PettingZoo</b></td><td>Standard API for multi-agent games</td><td class="ok">Using</td><td>Our env already speaks it. Installed.</td></tr>
+  <tr><td><b>PyTorch</b></td><td>Neural networks and training</td><td class="ok">Using</td><td>Installed (2.12, CPU). Our networks are small, so CPU is fine.</td></tr>
+  <tr><td><b>CleanRL</b> (as reference code)</td><td>Single-file PPO and DQN</td><td class="ok">Copy &amp; adapt</td><td>Readable, well-tested implementations to base our learners on. NFSP and ES are small additions on top. Not installed as a package.</td></tr>
+  <tr><td><b>openskill</b></td><td>Ratings for multiplayer games with places</td><td class="ok">Using</td><td>Handles 1st–4th finishes, not just win/lose.</td></tr>
+  <tr><td><b>TensorBoard</b> or <b>Weights &amp; Biases</b></td><td>Charts of training runs</td><td class="ok">Pick one</td><td>W&amp;B is nicer for comparing many runs. TensorBoard is fully local.</td></tr>
+  <tr><td><b>SB3 + sb3-contrib</b></td><td>Polished single-agent PPO, DQN, MaskablePPO</td><td class="meh">Maybe, stage 1 only</td><td>Treats everything as one learner. Fine for one-network self-play, awkward when several agents learn together. No NFSP or ES.</td></tr>
+  <tr><td><b>RLlib (Ray)</b></td><td>Large-scale multi-agent RL</td><td class="meh">Not now</td><td>Powerful but heavy and hard to debug. Mixing PPO and DQN learners at one table is painful. Likely needs an older Python than your 3.14.</td></tr>
+  <tr><td><b>Tianshou</b></td><td>RL library with PettingZoo support</td><td class="meh">Alternative</td><td>Has masking and DQN, but a smaller community and frequent API changes.</td></tr>
+  <tr><td><b>BenchMARL / TorchRL</b></td><td>Cooperative algorithms (MAPPO, QMIX)</td><td class="muted">Later</td><td>Only if we build a team mode.</td></tr>
+</table></div>
+
+<div class="callout good"><b>Decision: a thin framework of our own, on PyTorch</b>No library cleanly does "PPO, DQN, NFSP and ES agents all learning at the same turn-based 4-player table". Writing our own runner (a few hundred lines) and adapting CleanRL's algorithms gives full control and readable code, and every experiment becomes a config change.</div>
+</section>
+
+<!-- ============================================================ PART 5 -->
+<section class="part" id="p5">
+<div class="kicker">Part 5 · Medium</div>
+<h2>The architecture</h2>
+<p class="intro">Eight parts, each with one job. The arrows are the data flowing between them.</p>
+
+<div class="card svgwrap">
+<svg viewBox="0 0 820 500" role="img" aria-label="Architecture diagram">
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+  <g fill="none" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#a2)">
+    <path d="M410,92 L410,140"/>
+    <path d="M200,185 L290,185"/>
+    <path d="M290,205 L200,205"/>
+    <path d="M530,185 L620,185"/>
+    <path d="M620,205 L530,205"/>
+    <path d="M410,232 L410,290"/>
+    <path d="M530,320 L620,320"/>
+    <path d="M700,290 L700,232"/>
+    <path d="M700,350 L700,400"/>
+    <path d="M620,430 L530,430"/>
+    <path d="M110,232 L110,400"/>
+    <path d="M200,430 L290,430"/>
+    <path d="M620,415 C560,380 560,110 520,75"/>
+  </g>
+  <rect x="290" y="30" width="240" height="62" rx="12" fill="var(--surface)" stroke="var(--accent)"/>
+  <text x="410" y="56" text-anchor="middle" font-size="14" font-weight="600">⑥ League / matchmaker</text>
+  <text x="410" y="76" text-anchor="middle" font-size="11" class="m">who sits where in each game</text>
+
+  <rect x="20" y="150" width="180" height="82" rx="12" fill="var(--surface)" stroke="var(--info)"/>
+  <text x="110" y="178" text-anchor="middle" font-size="14" font-weight="600">① Env × K</text>
+  <text x="110" y="196" text-anchor="middle" font-size="11" class="m">parallel processes</text>
+  <text x="110" y="212" text-anchor="middle" font-size="11" class="m">+ event log</text>
+
+  <rect x="290" y="140" width="240" height="92" rx="12" fill="var(--surface)" stroke="var(--ink)"/>
+  <text x="410" y="170" text-anchor="middle" font-size="14" font-weight="600">③ Runner</text>
+  <text x="410" y="190" text-anchor="middle" font-size="11" class="m">routes each turn to that seat's policy,</text>
+  <text x="410" y="206" text-anchor="middle" font-size="11" class="m">builds per-seat transitions</text>
+  <text x="245" y="178" text-anchor="middle" font-size="10" class="m">obs, mask</text>
+  <text x="245" y="222" text-anchor="middle" font-size="10" class="m">actions</text>
+
+  <rect x="620" y="140" width="180" height="92" rx="12" fill="var(--surface)" stroke="var(--purple)"/>
+  <text x="710" y="168" text-anchor="middle" font-size="14" font-weight="600">② Policies</text>
+  <text x="710" y="188" text-anchor="middle" font-size="11" class="m">PPO · DQN · NFSP · ES</text>
+  <text x="710" y="204" text-anchor="middle" font-size="11" class="m">heuristic bots</text>
+  <text x="710" y="220" text-anchor="middle" font-size="11" class="m">one shared interface</text>
+
+  <rect x="290" y="290" width="240" height="62" rx="12" fill="var(--surface)" stroke="var(--teal)"/>
+  <text x="410" y="316" text-anchor="middle" font-size="14" font-weight="600">④ Buffers</text>
+  <text x="410" y="336" text-anchor="middle" font-size="11" class="m">one per learning policy</text>
+
+  <rect x="620" y="290" width="180" height="62" rx="12" fill="var(--surface)" stroke="var(--good)"/>
+  <text x="710" y="316" text-anchor="middle" font-size="14" font-weight="600">⑤ Learners</text>
+  <text x="710" y="336" text-anchor="middle" font-size="11" class="m">update the networks</text>
+
+  <rect x="620" y="400" width="180" height="62" rx="12" fill="var(--surface)" stroke="var(--accent)"/>
+  <text x="710" y="426" text-anchor="middle" font-size="14" font-weight="600">⑦ Checkpoint pool</text>
+  <text x="710" y="446" text-anchor="middle" font-size="11" class="m">frozen snapshots</text>
+
+  <rect x="290" y="400" width="240" height="62" rx="12" fill="var(--surface)" stroke="var(--purple)"/>
+  <text x="410" y="426" text-anchor="middle" font-size="14" font-weight="600">⑧ Evaluation</text>
+  <text x="410" y="446" text-anchor="middle" font-size="11" class="m">ratings + behaviour stats</text>
+
+  <rect x="20" y="400" width="180" height="62" rx="12" fill="var(--surface)" stroke="var(--info)"/>
+  <text x="110" y="426" text-anchor="middle" font-size="14" font-weight="600">behavior.py</text>
+  <text x="110" y="446" text-anchor="middle" font-size="11" class="m">reads event logs</text>
+  <text x="122" y="320" font-size="10" class="m">events</text>
+  <text x="735" y="262" font-size="10" class="m">new weights</text>
+  <text x="575" y="250" font-size="10" class="m">opponents</text>
+</svg>
+</div>
+
+<h3><span class="n">5.1</span>The parts, one at a time</h3>
+
+<h4>① Environment × K <span class="pill easy">done</span></h4>
+<p>Our <code>BuckshotMPEnv</code>. To use all 12 CPU cores, we run K copies in separate <b>worker processes</b> (K ≈ 8–10). Each worker plays its games and sends back "whose turn, what they see, what's legal" and later the event log.</p>
+
+<h4>② Policies <span class="pill mid">to build</span></h4>
+<p>Anything that can pick a move. Every kind of agent offers the <b>same small interface</b>, so the rest of the system doesn't care what's inside:</p>
+<pre><code>class Policy:
+    def act(self, obs, mask):            <span class="c"># batch of observations -> actions (+ extras the learner needs)</span>
+    def save(self, path) / load(path)    <span class="c"># checkpoints</span>
+    learning: bool                       <span class="c"># frozen copies and bots: False</span></code></pre>
+<p>A heuristic bot, a frozen checkpoint and a learning PPO network all look the same to the runner. That's what makes mixed tables easy.</p>
+
+<h4>③ Runner <span class="pill mid">to build</span> <span class="pill hard">the tricky part</span></h4>
+<p>The middleman between envs and policies. Each tick it collects "who acts next" from every env, groups the requests <b>by policy</b> so each network runs once on a batch, sends actions back, and stitches together each seat's experience. Part 7 is all about getting this right.</p>
+
+<h4>④ Buffers</h4>
+<p>Storage for experience, one per learning policy. Shaped differently per algorithm: PPO keeps one fresh batch and throws it away after learning; DQN keeps a big rolling history (replay buffer); NFSP keeps that plus a long-term sample of its own choices; ES keeps no transitions at all, only each copy's game results.</p>
+
+<h4>⑤ Learners</h4>
+<p>The algorithm code that turns a buffer into better network weights: PPO, DQN, NFSP, ES (Part 8). Each learning policy has exactly one learner.</p>
+
+<h4>⑥ League / matchmaker</h4>
+<p>Decides the seating for every game: which policy at which seat, learning or frozen. This one component is how you switch between experiments (Part 9).</p>
+
+<h4>⑦ Checkpoint pool</h4>
+<p>Saved snapshots of learning agents over time. Used as opponents (against going in circles and forgetting) and as the history for evaluation.</p>
+
+<h4>⑧ Evaluation</h4>
+<p>On a schedule, frozen copies play fixed bots and each other with <b>no learning</b>. Results feed ratings (openskill), and the event logs go through <code>behavior.py</code> for behaviour stats (Part 10).</p>
+
+<h3><span class="n">5.2</span>Folder layout</h3>
+<pre><code>buckshot_env.py          <span class="c"># ① env (done)</span>
+behavior.py              <span class="c"># behaviour stats (done)</span>
+marl/
+  policies/
+    base.py              <span class="c"># ② the Policy interface</span>
+    bots.py              <span class="c"># random + heuristic bots</span>
+    nets.py              <span class="c"># MLP networks with masking</span>
+  learners/
+    ppo.py  dqn.py  nfsp.py  es.py   <span class="c"># ⑤ (PPO and DQN adapted from CleanRL)</span>
+  buffers.py             <span class="c"># ④</span>
+  runner.py              <span class="c"># ③ workers + turn routing + transitions</span>
+  league.py              <span class="c"># ⑥ + ⑦ seating rules and checkpoint pool</span>
+  evaluate.py            <span class="c"># ⑧ tournaments, ratings, behaviour reports</span>
+  train.py               <span class="c"># the loop (Part 6), driven by a config</span>
+configs/
+  selfplay_ppo.yaml   cotrain_hetero.yaml   tournament.yaml   …
+runs/                    <span class="c"># checkpoints, logs (gitignored)</span></code></pre>
+</section>
+
+<!-- ============================================================ PART 6 -->
+<section class="part" id="p6">
+<div class="kicker">Part 6 · Medium</div>
+<h2>The training loop</h2>
+<p class="intro">One loop runs every experiment. What changes between experiments is the config: who's seated, who learns.</p>
+
+<pre><code>league = League(config)                      <span class="c"># learners, frozen pool, bots, seating rule</span>
+envs   = VecBuckshot(K, n_players=4)         <span class="c"># K games in parallel processes</span>
+
+for iteration in range(N):
+    <span class="c"># 1. PLAY: fill every env with a seating, run T ticks</span>
+    seating = league.sample_seating(K)       <span class="c"># per game: seat -> policy</span>
+    batch   = runner.collect(envs, seating, ticks=T)
+
+    <span class="c"># 2. LEARN: only policies marked learning=True</span>
+    for learner in league.learners:
+        stats = learner.update(batch[learner.id])
+        log(stats)                           <span class="c"># loss, entropy, value error…</span>
+
+    <span class="c"># 3. SNAPSHOT: freeze copies into the pool now and then</span>
+    if iteration % SNAPSHOT_EVERY == 0:
+        league.pool.add(freeze(league.learners))
+
+    <span class="c"># 4. EVALUATE: no learning, fixed opponents, behaviour stats</span>
+    if iteration % EVAL_EVERY == 0:
+        games = tournament(league.frozen_copies() + bots, n_games=2000)
+        log(ratings(games), summarize(games))</code></pre>
+
+<h3><span class="n">6.1</span>What each step costs</h3>
+<p>Measured on this machine: the env does <b>~9–10k moves per second per core</b>. With 8–10 workers and network time included, expect roughly <b>15–30k moves per second</b> overall. A 4-player game is ~67 moves (random play), so that's a few hundred games per second.</p>
+
+<h3><span class="n">6.2</span>The same loop, different configs</h3>
+<div class="card tablewrap"><table>
+  <tr><th>Experiment</th><th>Seating rule</th><th>Who learns</th></tr>
+  <tr><td>Stage 1 self-play</td><td>Shared network at most seats, pool snapshots and bots at the rest</td><td>The one shared network</td></tr>
+  <tr><td>Tournament</td><td>Frozen agents, every lineup and seat rotated</td><td>Nobody</td></tr>
+  <tr><td>Heterogeneous co-training</td><td>PPO, DQN, NFSP (and ES) agents seated at random</td><td>All of them, separately</td></tr>
+  <tr><td>Imbalance study</td><td>One strong frozen agent + three learners</td><td>The three</td></tr>
+  <tr><td>Algorithm comparison</td><td>PPO vs DQN vs NFSP vs ES, same budget</td><td>Each trained separately, then a tournament</td></tr>
+</table></div>
+</section>
+
+<!-- ============================================================ PART 7 -->
+<section class="part" id="p7">
+<div class="kicker">Part 7 · Harder</div>
+<h2>The tricky part: turns and transitions</h2>
+<p class="intro">Standard RL code assumes "I act, the world answers, I act again". In a turn-based 4-player game, three other people act between your moves. Getting this bookkeeping right is the most important thing in the runner.</p>
+
+<h3><span class="n">7.1</span>A transition spans from your move to your next move</h3>
+<p>A <b>transition</b> is one learning example: "I saw <em>s</em>, did <em>a</em>, got reward <em>r</em>, and next saw <em>s′</em>". For seat p0, <em>s′</em> is not the very next table state, but p0's <b>next own observation</b>. Everything the others did in between counts as "how the world answered".</p>
+
+<div class="card svgwrap">
+<svg viewBox="0 0 780 230" role="img" aria-label="Turn timeline">
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+  <line x1="30" y1="110" x2="760" y2="110" stroke="var(--line)" stroke-width="2"/>
+  <g font-size="12" text-anchor="middle">
+    <rect x="40" y="90" width="80" height="40" rx="8" fill="var(--info)"/><text x="80" y="108" style="fill:#fff" font-weight="600">p0</text><text x="80" y="123" style="fill:#fff" font-size="10">beer</text>
+    <rect x="130" y="90" width="80" height="40" rx="8" fill="var(--info)"/><text x="170" y="108" style="fill:#fff" font-weight="600">p0</text><text x="170" y="123" style="fill:#fff" font-size="10">shoot +1</text>
+    <rect x="230" y="90" width="80" height="40" rx="8" fill="var(--surface)" stroke="var(--line)"/><text x="270" y="108" font-weight="600">p1</text><text x="270" y="123" font-size="10" class="m">shoot +3 → p0</text>
+    <rect x="320" y="90" width="80" height="40" rx="8" fill="var(--surface)" stroke="var(--line)"/><text x="360" y="108" font-weight="600">p2</text><text x="360" y="123" font-size="10" class="m">glass</text>
+    <rect x="410" y="90" width="80" height="40" rx="8" fill="var(--surface)" stroke="var(--line)"/><text x="450" y="108" font-weight="600">p2</text><text x="450" y="123" font-size="10" class="m">shoot self</text>
+    <rect x="500" y="90" width="80" height="40" rx="8" fill="var(--surface)" stroke="var(--line)"/><text x="540" y="108" font-weight="600">p2</text><text x="540" y="123" font-size="10" class="m">shoot +1</text>
+    <rect x="600" y="90" width="80" height="40" rx="8" fill="var(--surface)" stroke="var(--line)"/><text x="640" y="108" font-weight="600">p3</text><text x="640" y="123" font-size="10" class="m">shoot +1</text>
+    <rect x="690" y="90" width="70" height="40" rx="8" fill="var(--info)"/><text x="725" y="108" style="fill:#fff" font-weight="600">p0</text><text x="725" y="123" style="fill:#fff" font-size="10">…</text>
+  </g>
+  <g fill="none" stroke="var(--info)" stroke-width="1.6" marker-end="url(#a3)">
+    <path d="M80,88 C100,55 150,55 168,88"/>
+    <path d="M170,88 C300,15 600,15 722,88"/>
+  </g>
+  <text x="124" y="52" text-anchor="middle" font-size="11">transition A (kept turn)</text>
+  <text x="446" y="28" text-anchor="middle" font-size="11">transition B: s′ is p0's next own turn</text>
+  <text x="446" y="165" text-anchor="middle" font-size="11" class="m">p1's shot hurt p0 in between: that shows up in transition B's s′ (lower HP)</text>
+  <text x="446" y="183" text-anchor="middle" font-size="11" class="m">and, if p0 had died, in B's reward and "game over for me" flag</text>
+</svg>
+</div>
+
+<h3><span class="n">7.2</span>Rules the runner follows</h3>
+<ol>
+  <li><b>Keep one "open" transition per (game, seat).</b> When a seat acts, store <em>s, a</em> and whatever the learner needs (probability of the action, value estimate). Close it when that seat next gets an observation: fill in <em>r</em> and <em>s′</em>.</li>
+  <li><b>Reward is what the seat collected since its last move.</b> PettingZoo's <code>env.last()</code> already returns exactly that.</li>
+  <li><b>A seat that dies is closed immediately</b> with its place reward and <code>done = true</code>. PettingZoo gives a dead agent one last observation for this.</li>
+  <li><b>Kept turns are just short transitions</b> (transition A above). Nothing special.</li>
+  <li><b>End of game:</b> close every open transition. <em>Terminated</em> (someone won) means "no future". <em>Truncated</em> (500-move cap) means "the future was cut off", so the learner estimates it with the value network instead of assuming 0.</li>
+  <li><b>Transitions go to the buffer of whichever policy sat in that seat.</b> Frozen policies and bots: transitions are discarded.</li>
+</ol>
+
+<h3><span class="n">7.3</span>Batching across envs</h3>
+<p>Each tick, K envs each have one player to move, possibly seated by different policies. The runner groups them: "envs 1, 4, 7 need PPO-A; env 2 needs DQN; envs 3, 5 need a frozen snapshot…". It calls each policy once on its group, then scatters the actions back. Networks are much faster on a batch than one at a time.</p>
+
+<div class="callout warn"><b>Why we test this piece hardest</b>Bugs here don't crash. They silently give the wrong reward to the wrong move, and the agent just learns slowly or strangely. The runner gets unit tests with scripted games where we know the exact transitions each seat should get.</div>
+</section>
+
+<!-- ============================================================ PART 8 -->
+<section class="part" id="p8">
+<div class="kicker">Part 8 · Harder</div>
+<h2>The algorithms: PPO, DQN, NFSP, ES</h2>
+<p class="intro">Different ways to learn, all seeing the same inputs. Different enough that having them at one table makes heterogeneous MARL meaningful.</p>
+
+<div class="card tablewrap"><table>
+  <tr><th>Algorithm</th><th>How it learns</th><th>Extra work</th><th>Role</th></tr>
+  <tr><td><b>PPO</b></td><td>From current games, with credit for each move</td><td>The base</td><td>Main workhorse</td></tr>
+  <tr><td><b>DQN</b> (Double)</td><td>Scores each move, learns from a memory of past games</td><td>Moderate</td><td>A different style of learner</td></tr>
+  <tr><td><b>NFSP</b></td><td>DQN plus a second network that learns its own average behaviour</td><td>Small, on top of DQN</td><td>Built for hidden-information games; steadier than DQN in self-play</td></tr>
+  <tr><td><b>ES</b> <span class="pill">optional</span></td><td>Tries random changes to the whole network, keeps what wins more</td><td>Small (~100 lines)</td><td>The wildcard: no move-by-move credit at all</td></tr>
+</table></div>
+
+<h3><span class="n">8.1</span>What every agent sees: observation + recent events</h3>
+<p>All agents get the same input, so differences in behaviour come from <em>how they learn</em>, not from what they can see. On top of the env's 65 numbers, every agent gets a <b>recent-events block</b>: what happened since its own last turn. It gives every agent the short-term history that matters ("+2 used a phone, then sawed without a glass") while keeping all the networks simple feed-forward ones.</p>
+<div class="card tablewrap"><table>
+  <tr><th>Part</th><th>Numbers</th><th>Contents</th></tr>
+  <tr><td>Table state (existing)</td><td>65</td><td>HP, items, jams, phones used, shell counts, flags, known shells</td></tr>
+  <tr><td>Per other seat (+1, +2, +3)</td><td>3 × 13</td><td>Since my last turn: shot themselves, shot me, shot someone else, damage dealt, uses of each of the 9 items</td></tr>
+  <tr><td>Shells since my last turn</td><td>2</td><td>Live and blank shells fired or racked</td></tr>
+  <tr><td><b>Total</b></td><td><b>106</b></td><td></td></tr>
+</table></div>
+<p>It's built in the env from the event log we already record, and reset for a seat each time that seat moves. Being seat-relative like everything else, one network still plays any seat.</p>
+
+<h3><span class="n">8.2</span>Action masking, precisely</h3>
+<p>Every algorithm here uses the mask the same three ways. Getting any one wrong is a silent bug:</p>
+<ol>
+  <li><b>When acting:</b> illegal scores → −∞ (in practice −1e9) before softmax / argmax.</li>
+  <li><b>Store the mask with the transition.</b> When PPO recomputes probabilities during learning, or DQN computes "best next action", it must apply the <em>same</em> mask (DQN: the mask of the <em>next</em> state).</li>
+  <li><b>Entropy over legal moves only</b> (PPO). Otherwise the "stay curious" bonus pushes probability toward impossible moves.</li>
+</ol>
+<p>ES only uses the first: its networks just pick moves, and it never recomputes probabilities.</p>
+
+<h3><span class="n">8.3</span>PPO: Proximal Policy Optimisation <span class="pill mid">main workhorse</span></h3>
+<p><b>Idea:</b> play a batch with the current policy, work out which moves were better or worse than expected, nudge the policy toward the good ones, but <em>not too far</em> in one go.</p>
+<ol>
+  <li><b>Collect</b> a fresh batch (e.g. 8 envs × 256 ticks).</li>
+  <li><b>Advantages with GAE:</b> for each move, "how much better did it go than the value network expected?", blending one-step and long-run views (λ controls the blend).</li>
+  <li><b>Update</b> for a few passes over the batch. The <em>clip</em> stops any move's probability changing by more than ~20% per update. That's the "proximal" part, and it's why PPO is stable.</li>
+  <li><b>Throw the batch away.</b> PPO only learns from games played by the current version ("on-policy").</li>
+</ol>
+<div class="card tablewrap"><table>
+  <tr><th>Setting</th><th>Starting point</th><th>Meaning</th></tr>
+  <tr><td>Network</td><td>MLP 2 × 256, separate policy and value heads</td><td>Plenty for 106 inputs</td></tr>
+  <tr><td>Learning rate</td><td>2.5e-4, decaying</td><td>Step size of each nudge</td></tr>
+  <tr><td>γ (discount)</td><td>0.995</td><td>How much the end result counts for early moves; games are short, so near 1</td></tr>
+  <tr><td>GAE λ</td><td>0.95</td><td>Blend of short- vs long-run credit</td></tr>
+  <tr><td>Clip</td><td>0.2</td><td>Max change per update</td></tr>
+  <tr><td>Epochs × minibatches</td><td>4 × 4</td><td>Passes over each batch</td></tr>
+  <tr><td>Entropy bonus</td><td>0.01</td><td>Keeps it exploring early</td></tr>
+</table></div>
+<p class="muted">These are standard starting values, to be tuned, not answers.</p>
+
+<h3><span class="n">8.4</span>DQN: Deep Q-Network <span class="pill mid">different learner</span></h3>
+<p><b>Idea:</b> instead of probabilities, learn a <b>score per move</b> (Q-value): "how well will I finish if I do this now and play well after?". Act by picking the highest-scoring legal move, with some randomness early (ε-greedy).</p>
+<ul>
+  <li><b>Replay buffer:</b> keeps the last few hundred thousand transitions and learns from random samples of them. It reuses old experience, so it's sample-efficient.</li>
+  <li><b>Target network:</b> a slowly-updated copy used to compute targets, for stability.</li>
+  <li><b>Masked target:</b> target = r + γ · max over <em>legal next moves</em> of Q(s′, ·). Use Double DQN to avoid overestimation.</li>
+</ul>
+<div class="card tablewrap"><table>
+  <tr><th>Setting</th><th>Starting point</th><th>Meaning</th></tr>
+  <tr><td>Network</td><td>MLP 2 × 256, one output per move (Q-values); optional "dueling" split</td><td>Same size as PPO's</td></tr>
+  <tr><td>Replay buffer</td><td>300k transitions</td><td>How much past experience it keeps</td></tr>
+  <tr><td>ε (exploration)</td><td>1.0 → 0.05 over the first ~10% of training</td><td>Chance of a random legal move</td></tr>
+  <tr><td>Target network update</td><td>every 2,000 gradient steps (or soft, τ = 0.005)</td><td>Keeps targets steady</td></tr>
+  <tr><td>Learning rate · batch</td><td>1e-4 · 256</td><td>Step size · samples per update</td></tr>
+</table></div>
+<div class="callout warn"><b>DQN's weakness in our setting</b>The replay buffer holds games against <em>older</em> opponents. When opponents keep changing, that old data misleads it. Expect DQN to be less stable than PPO in self-play. That's interesting in itself for heterogeneous MARL, and it's exactly what NFSP fixes.</div>
+
+<h3><span class="n">8.5</span>NFSP: Neural Fictitious Self-Play <span class="pill mid">DQN, made steady</span></h3>
+<p><b>Idea:</b> run two networks side by side. One is a normal DQN that learns the best reply to how opponents currently play. The other watches what the DQN does and learns its <b>average behaviour over time</b>. Playing that average is much harder to exploit than any single snapshot, which is why NFSP was designed for hidden-information card games like poker.</p>
+<ol>
+  <li><b>Best-response network:</b> exactly the DQN from 8.4, with its replay buffer.</li>
+  <li><b>Average-policy network:</b> a second MLP trained like a classifier: "in this situation, which move did my best-response network choose?". It keeps a long-term sample of those choices (a <em>reservoir</em> buffer, so old and new are equally represented).</li>
+  <li><b>When playing,</b> each game the agent uses the best-response network with a small chance (η ≈ 0.1), otherwise the average-policy network.</li>
+  <li><b>For evaluation and tournaments,</b> use the average-policy network.</li>
+</ol>
+<p>Both networks apply the mask. Extra code over DQN: one more network, one more buffer, one classification loss.</p>
+
+<h3><span class="n">8.6</span>ES: Evolution Strategies <span class="pill">optional</span> <span class="pill easy">simple code</span></h3>
+<p><b>Idea:</b> forget move-by-move credit entirely. Take the current network, make many slightly different copies by adding random noise to all its weights, let each copy play a batch of games, and move the network toward the copies that finished better. Repeat.</p>
+<ol>
+  <li>Make 32 pairs of copies: weights + noise and weights − noise (pairs cancel out luck).</li>
+  <li>Each copy plays ~50–100 games; its <b>score</b> is its average place reward.</li>
+  <li>Move the weights toward the noise directions that scored well. That's one update.</li>
+</ol>
+<ul>
+  <li><b>Why include it:</b> it learns in a completely different way from the others: no value network, no buffer, no credit for individual moves. If it ends up playing differently, that's real heterogeneity.</li>
+  <li><b>Costs:</b> it needs many games per update (thousands), which suits our cheap, parallel env but is slow on sample counts. The runner treats each noisy copy as a frozen policy for a few games, then reports game results instead of transitions.</li>
+  <li><b>Why optional:</b> it may be too sample-hungry to keep up in co-training. Try it once PPO and DQN/NFSP work.</li>
+</ul>
+
+<h3><span class="n">8.7</span>The algorithm comparison</h3>
+<p>Train each algorithm to a similar strength against the fixed bots (same move budget, 3+ random seeds each), then run a frozen tournament between all of them. That gives you a rating and a behaviour profile per algorithm before they ever co-train, so you know each one's style in isolation.</p>
+</section>
+
+<!-- ============================================================ PART 9 -->
+<section class="part" id="p9">
+<div class="kicker">Part 9 · Harder</div>
+<h2>Opponents and the league</h2>
+<p class="intro">Who you train against matters as much as how you train.</p>
+
+<h3><span class="n">9.1</span>Stage 1: self-play with a pool</h3>
+<p>Each game, each seat is filled by sampling, for example:</p>
+<div class="card tablewrap"><table>
+  <tr><th>Opponent</th><th>Share</th><th>Why</th></tr>
+  <tr><td>Latest shared network (learning)</td><td>~50%</td><td>The main lesson source</td></tr>
+  <tr><td>Random past snapshot (frozen)</td><td>~40%</td><td>Against going in circles and forgetting</td></tr>
+  <tr><td>Heuristic bot</td><td>~10%</td><td>A fixed, sane style it must keep beating</td></tr>
+</table></div>
+<p>At least one seat per game is always the learning network, otherwise that game teaches nothing. Snapshots are added every few iterations; the pool can favour recent ones.</p>
+
+<h3><span class="n">9.2</span>Stage 2: heterogeneous co-training</h3>
+<ol>
+  <li><b>Pre-train each agent type</b> (PPO, DQN, NFSP, and ES if used) with stage 1 until each reaches a similar rating against the fixed bots.</li>
+  <li><b>Seat them together at random</b>, all learning. Keep a slice of frozen opponents (10–20%) so nobody fits only to the others' latest habits.</li>
+  <li><b>Equal budget:</b> same number of moves per agent. Compare by moves, not by clock time.</li>
+  <li><b>Watch ratings and behaviour over time</b>, not just at the end. Emergent behaviour shows up as <em>changes</em> in targeting patterns.</li>
+</ol>
+
+<h3><span class="n">9.3</span>Strength imbalance as an experiment</h3>
+<div class="grid2">
+  <div class="card"><h4 style="margin-top:0">Balanced table</h4><p>Four agents of similar strength. The baseline: what behaviour appears when nobody dominates?</p></div>
+  <div class="card"><h4 style="margin-top:0">One strong player</h4><p>A strong frozen agent plus three learners. Do they learn to gang up on it? Do they settle for 2nd place?</p></div>
+</div>
+<p>Comparing the two shows how much of the behaviour is a reaction to a dominant player.</p>
+</section>
+
+<!-- ============================================================ PART 10 -->
+<section class="part" id="p10">
+<div class="kicker">Part 10 · Medium</div>
+<h2>Measuring strength and behaviour</h2>
+
+<h3><span class="n">10.1</span>Strength</h3>
+<ul>
+  <li><b>vs fixed bots:</b> win rate and average place against the random and heuristic bots. Should rise and then level off.</li>
+  <li><b>vs past selves:</b> each new snapshot should beat older ones.</li>
+  <li><b>Ratings (openskill):</b> one number per agent from frozen tournaments, using full finishing places. Rotate seats and lineups so luck of seating averages out.</li>
+</ul>
+
+<h3><span class="n">10.2</span>Behaviour (from <code>behavior.py</code>, already built)</h3>
+<div class="card tablewrap"><table>
+  <tr><th>Metric</th><th>What it reveals</th></tr>
+  <tr><td>Shoot-self rate by chance the chamber is live</td><td>Does it read the odds? A good agent shoots itself at low odds and others at high odds.</td></tr>
+  <tr><td>Leader-targeting ratio</td><td>&gt;1 = picks on the HP leader more than chance: the ganging-up signal.</td></tr>
+  <tr><td>Weakest-targeting ratio</td><td>&gt;1 = finishes off the weakest player first.</td></tr>
+  <tr><td>Who-targets-whom (shots, jams, steals)</td><td>Grudges, alliances, which agent type gets bullied.</td></tr>
+  <tr><td>Item use per 100 moves</td><td>Play style differences between agent types.</td></tr>
+  <tr><td>First-mover win rate</td><td>Seat advantage, to correct for.</td></tr>
+</table></div>
+
+<h3><span class="n">10.3</span>Training-health charts</h3>
+<p>Policy loss, value loss, entropy (should fall slowly, not crash), share of illegal-mask errors (should be zero), moves per second. If entropy collapses early or ratings stop rising, it's a sign to change settings.</p>
+</section>
+
+<!-- ============================================================ PART 11 -->
+<section class="part" id="p11">
+<div class="kicker">Part 11 · Plan</div>
+<h2>Roadmap: phases and time budgets</h2>
+<p class="intro">Each phase ends with something you can check. Time estimates are rough, for this 12-core CPU machine.</p>
+
+<div class="phase"><h4><span class="num">0</span>Housekeeping</h4>
+<dl><dt>Do</dt><dd>Fix GitHub push access. Get the real shell-load numbers from the game files (GDRE Tools on your own copy) and put them in <code>_load_shells</code>. Pick TensorBoard or W&amp;B.</dd>
+<dt>Done when</dt><dd>Branch pushed. Shell loads match the game.</dd></dl></div>
+
+<div class="phase"><h4><span class="num">1</span>Foundations</h4>
+<dl><dt>Build</dt><dd>Recent-events block in the env observation (8.1). Policy interface, random + heuristic bots, the runner with parallel workers, runner unit tests, evaluation with openskill.</dd>
+<dt>Done when</dt><dd>Heuristic bot clearly beats random in a tournament. Runner tests pass. Throughput measured.</dd>
+<dt>Time</dt><dd>Mostly building, very little compute.</dd></dl></div>
+
+<div class="phase"><h4><span class="num">2</span>First learning agent (2 players)</h4>
+<dl><dt>Build</dt><dd>PPO learner, league with self-play + pool, training script, logging.</dd>
+<dt>Done when</dt><dd>2-player PPO beats both bots convincingly and the shoot-self curve looks sensible.</dd>
+<dt>Time</dt><dd>~10–30M moves: 15 min – 1 h per run.</dd></dl></div>
+
+<div class="phase"><h4><span class="num">3</span>4-player self-play</h4>
+<dl><dt>Do</dt><dd>Same code, 4 players (or a mix of 2/3/4).</dd>
+<dt>Done when</dt><dd>Ratings level off. Beats bots and older snapshots.</dd>
+<dt>Time</dt><dd>~50–200M moves: 2 – 8 h.</dd></dl></div>
+
+<div class="phase"><h4><span class="num">4</span>Agent variants</h4>
+<dl><dt>Build</dt><dd>DQN learner (Double DQN, masked), then NFSP on top of it. ES if wanted.</dd>
+<dt>Done when</dt><dd>Each algorithm trained to a similar strength. Algorithm comparison (8.7) has results.</dd>
+<dt>Time</dt><dd>Similar per algorithm. ES needs more games for the same strength.</dd></dl></div>
+
+<div class="phase"><h4><span class="num">5</span>Frozen tournament</h4>
+<dl><dt>Do</dt><dd>All variants and bots, rotated lineups and seats, thousands of games.</dd>
+<dt>Done when</dt><dd>Rating table with confidence, plus a behaviour profile per agent type.</dd>
+<dt>Time</dt><dd>Minutes.</dd></dl></div>
+
+<div class="phase"><h4><span class="num">6</span>Heterogeneous co-training <span class="pill hard">the goal</span></h4>
+<dl><dt>Do</dt><dd>Balanced and imbalanced tables (9.2, 9.3), all learning, behaviour logged over time.</dd>
+<dt>Done when</dt><dd>Behaviour metrics tracked over training, compared between conditions and against the stage-1 baseline.</dd>
+<dt>Time</dt><dd>Several hours per condition, several seeds each.</dd></dl></div>
+
+<div class="phase"><h4><span class="num">7</span>Optional extensions</h4>
+<dl><dt>Ideas</dt><dd>Team mode (2v2, shared reward, centralised critic / MAPPO). Communication channel between teammates. Full-table <code>state()</code> for centralised critics.</dd></dl></div>
+</section>
+
+<!-- ============================================================ PART 12 -->
+<section class="part" id="p12">
+<div class="kicker">Part 12 · Your call</div>
+<h2>Decisions for you</h2>
+<p class="intro">Things the plan can't settle by itself. Each has a default if you don't mind.</p>
+<div class="card tablewrap"><table>
+  <tr><th>Decision</th><th>Options</th><th>Default</th></tr>
+  <tr><td>Which agent types</td><td>PPO, DQN, NFSP, ES</td><td>PPO, DQN, NFSP; ES if time allows</td></tr>
+  <tr><td>Player counts trained on</td><td>4 only · mix of 2/3/4</td><td>Develop on 2, train on 4</td></tr>
+  <tr><td>Our own framework vs a library</td><td>Own (CleanRL-based) · SB3 for stage 1 · RLlib</td><td>Own framework</td></tr>
+  <tr><td>Experiment tracking</td><td>TensorBoard (local) · W&amp;B (account, nicer comparisons)</td><td>TensorBoard</td></tr>
+  <tr><td>Recent-events contents</td><td>The 41-number block in 8.1 · more or less detail</td><td>As in 8.1</td></tr>
+  <tr><td>Shell loads</td><td>Wait for real numbers · start with the placeholder</td><td>Start building now, swap before long runs</td></tr>
+  <tr><td>Compute</td><td>This CPU machine · a GPU machine or cloud</td><td>This machine is enough up to phase 5</td></tr>
+</table></div>
+</section>
+
+<!-- ============================================================ PART 13 -->
+<section class="part" id="p13">
+<div class="kicker">Reference</div>
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>Advantage</dt><dd>How much better a move went than the value network expected. Positive → make it more likely.</dd>
+  <dt>Agent / policy</dt><dd>The decision-maker: a network (or bot) mapping an observation to a move.</dd>
+  <dt>Checkpoint / snapshot</dt><dd>Saved network weights at some point in training. Frozen snapshots serve as opponents.</dd>
+  <dt>Entropy</dt><dd>How spread-out the move probabilities are. High = exploring, low = decided.</dd>
+  <dt>Epsilon-greedy</dt><dd>DQN's exploration: with chance ε pick a random legal move, otherwise the best one.</dd>
+  <dt>GAE</dt><dd>Generalised Advantage Estimation: the standard way PPO computes advantages.</dd>
+  <dt>ES (Evolution Strategies)</dt><dd>Learning by trying random changes to the whole network and keeping the ones that win more games.</dd>
+  <dt>Heterogeneous MARL</dt><dd>Multi-agent learning where agents differ (here: their learning algorithm), not copies of one network.</dd>
+  <dt>League</dt><dd>The set of agents, frozen snapshots and bots, plus the rule for who plays whom.</dd>
+  <dt>Recent events</dt><dd>The part of every agent's input that says what each other player did since its last turn. Our stand-in for memory.</dd>
+  <dt>Reservoir buffer</dt><dd>NFSP's long-term sample of its own choices, keeping old and new equally represented.</dd>
+  <dt>Mask</dt><dd>1/0 per action: legal or not. Illegal moves get probability zero.</dd>
+  <dt>NFSP</dt><dd>Neural Fictitious Self-Play: a DQN-based method designed for games with hidden information.</dd>
+  <dt>Non-stationarity</dt><dd>The "moving target" problem: other agents learning makes the game change under you.</dd>
+  <dt>On-policy / off-policy</dt><dd>On (PPO): learns only from games by its current self. Off (DQN): can learn from older games.</dd>
+  <dt>openskill</dt><dd>Rating system for multiplayer games that uses full finishing order.</dd>
+  <dt>PPO</dt><dd>Proximal Policy Optimisation: policy-gradient method with a clip that keeps updates small and stable.</dd>
+  <dt>Q-value</dt><dd>DQN's score for a move: expected final result if you do it and play well after.</dd>
+  <dt>Replay buffer</dt><dd>DQN's memory of past transitions, sampled at random for learning.</dd>
+  <dt>Self-play</dt><dd>An agent training against copies of itself.</dd>
+  <dt>Terminated vs truncated</dt><dd>Game really ended vs cut off by the move limit. Only the first means "no future".</dd>
+  <dt>Transition</dt><dd>One learning example: state, action, reward, next state, done. In our game, it spans from a seat's move to its next move.</dd>
+  <dt>Value network</dt><dd>Estimates how well you'll finish from the current position. Used to judge moves.</dd>
+</dl>
+</section>
+
+<footer>Written against <code>buckshot_env.py</code> and <code>behavior.py</code> at commit 2697a0b (branch feat/env-v2). Companion to <code>docs/environment_explainer.html</code>.</footer>
+</main>
+</body>
+</html>
