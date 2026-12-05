@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Parallel Sprints</title>
+<style>
+/* VOICE: a calm team planning sheet, conclusion first, every task with an owner and a finish line
+   IDEA: a printed sprint board pinned to the wall: three swimlanes by three columns
+   PICTURE: the lane-by-sprint board itself, with hand-offs marked between lanes
+   COLOUR and TYPE: same warm paper and ink as the sibling docs; one colour per lane
+   LAYOUT: board first, then day-0 contracts, then each sprint in detail, then risks and decisions */
+:root{
+  --bg:#f7f5f0; --surface:#ffffff; --ink:#1d1b18; --muted:#6b665d; --line:#e3ded3;
+  --a:#3a6ea5; --b:#b7791f; --c:#2f7d4f; --warn:#a6501a; --code-bg:#f0ece3;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16151a; --surface:#1f1e24; --ink:#ece9e2; --muted:#a29d93; --line:#34323a;
+    --a:#6ea3dc; --b:#e0a84a; --c:#5fbf86; --warn:#e58a4f; --code-bg:#2a2930;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16151a; --surface:#1f1e24; --ink:#ece9e2; --muted:#a29d93; --line:#34323a;
+  --a:#6ea3dc; --b:#e0a84a; --c:#5fbf86; --warn:#e58a4f; --code-bg:#2a2930;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:1040px;margin:0 auto;padding:40px 16px 90px}
+h1{font-size:2.1rem;line-height:1.1;margin:0 0 .35em;text-wrap:balance}
+h2{font-size:1.5rem;margin:2.6em 0 .4em;padding-top:.8em;border-top:2px solid var(--line)}
+h3{font-size:1.12rem;margin:1.6em 0 .3em}
+p{margin:.5em 0 .9em}
+.lede{font-size:1.1rem;color:var(--muted);max-width:66ch}
+code{font:.87em/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--code-bg);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code-bg);border-radius:10px;padding:14px 16px;overflow-x:auto;font:.84rem/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+pre code{background:none;padding:0}
+pre .c{color:var(--muted)}
+.muted{color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+.card>:first-child{margin-top:0}.card>:last-child{margin-bottom:0}
+.callout{border-left:4px solid var(--b);background:var(--surface);padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0}
+.callout.warn{border-color:var(--warn)}
+.callout b:first-child{display:block;margin-bottom:2px}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+.scroll{overflow-x:auto}
+.who{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+
+/* the board */
+.board{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:8px;margin:22px 0 8px}
+.board .hd{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;padding:4px 6px}
+.board .hd span{display:block;text-transform:none;letter-spacing:0;font-weight:500;font-size:.85rem;color:var(--ink)}
+.lane{border-radius:10px;padding:10px 12px;color:#fff;font-weight:600;font-size:.95rem;line-height:1.3}
+.lane small{display:block;font-weight:500;opacity:.9;font-size:.78rem;margin-top:3px}
+.cell{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--k);border-radius:10px;padding:10px 12px;font-size:.88rem}
+.cell ul{margin:0;padding-left:1.05em}
+.cell li{margin:2px 0}
+.cell .out{display:block;margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);color:var(--muted);font-size:.8rem}
+.cell .out b{color:var(--ink);font-weight:600}
+.goalrow{grid-column:2/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.goal{font-size:.82rem;color:var(--muted);padding:2px 6px}
+.goal b{color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.85rem;color:var(--muted)}
+@media (max-width:820px){
+  .board{grid-template-columns:1fr}
+  .board .hd,.goalrow{display:none}
+  .lane{margin-top:14px}
+  .cell::before{content:attr(data-s);display:block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:4px}
+}
+
+.sprint{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.task{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.task h4{margin:0 0 6px;font-size:1rem;display:flex;align-items:center;gap:6px}
+.task ul{margin:0 0 8px;padding-left:1.1em;font-size:.92rem}
+.task dl{display:grid;grid-template-columns:78px minmax(0,1fr);gap:3px 8px;margin:8px 0 0;font-size:.86rem}
+.task dt{color:var(--muted);font-weight:600}
+.task dd{margin:0}
+@media (max-width:820px){.sprint{grid-template-columns:1fr}}
+footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Three parallel sprints for three people</h1>
+<p class="lede">Each person owns one lane and its files for all three sprints, so nobody edits the same code. Day 0 is spent agreeing the shared interfaces; after that everyone builds against those, and the lanes meet at the end of each sprint.</p>
+
+<div class="legend">
+  <span><i class="who" style="background:var(--a)"></i>Person A · Env &amp; evaluation</span>
+  <span><i class="who" style="background:var(--b)"></i>Person B · Runner &amp; PPO</span>
+  <span><i class="who" style="background:var(--c)"></i>Person C · DQN, NFSP &amp; Rainbow</span>
+</div>
+
+<div class="board" aria-label="Lanes by sprint">
+  <div class="hd corner"></div>
+  <div class="hd">Sprint 1<span>Foundations</span></div>
+  <div class="hd">Sprint 2<span>First real learners</span></div>
+  <div class="hd">Sprint 3<span>Comparison &amp; co-training</span></div>
+
+  <div class="lane" style="background:var(--a)">Person A<small>Env &amp; evaluation</small></div>
+  <div class="cell" style="--k:var(--a)" data-s="Sprint 1 · Foundations"><ul><li>Recent-events block (obs 65 → 106)</li><li>Real shell loads</li><li>Random + heuristic bots</li><li>Tournament + openskill ratings</li></ul><span class="out">hands to <b>all</b>: final obs size, bots, eval</span></div>
+  <div class="cell" style="--k:var(--a)" data-s="Sprint 2 · First real learners"><ul><li>League: checkpoint pool + seating sampler</li><li>Scheduled eval during training</li><li>Behaviour metrics in the training logs</li></ul><span class="out">hands to <b>B, C</b>: opponent pool</span></div>
+  <div class="cell" style="--k:var(--a)" data-s="Sprint 3 · Comparison &amp; co-training"><ul><li>Algorithm comparison tournament</li><li>Runs the one-strong-player table on laptop A</li><li>Behaviour-over-time reports</li></ul><span class="out">delivers: <b>results write-up</b></span></div>
+
+  <div class="lane" style="background:var(--b)">Person B<small>Runner &amp; PPO</small></div>
+  <div class="cell" style="--k:var(--b)" data-s="Sprint 1 · Foundations"><ul><li>Shared interfaces (lead)</li><li>Runner: workers, turn routing, per-seat transitions</li><li>Scripted-game tests</li><li>Throughput benchmark</li></ul><span class="out">hands to <b>C</b>: runner to plug DQN into</span></div>
+  <div class="cell" style="--k:var(--b)" data-s="Sprint 2 · First real learners"><ul><li>PPO learner (masked)</li><li><code>train.py</code> + configs + logging</li><li>2-player, then 4-player self-play</li></ul><span class="out">hands to <b>A</b>: PPO checkpoints</span></div>
+  <div class="cell" style="--k:var(--b)" data-s="Sprint 3 · Comparison &amp; co-training"><ul><li>Several learners at one table</li><li>Equal move budgets per learner</li><li>Runs the balanced table on laptop B</li></ul><span class="out">delivers: <b>co-training runs</b></span></div>
+
+  <div class="lane" style="background:var(--c)">Person C<small>DQN, NFSP &amp; Rainbow</small></div>
+  <div class="cell" style="--k:var(--c)" data-s="Sprint 1 · Foundations"><ul><li>Double DQN with masking</li><li>Replay buffer</li><li>Trained standalone vs bots (no runner needed)</li></ul><span class="out">hands to <b>B</b>: DQN as a Policy + Learner</span></div>
+  <div class="cell" style="--k:var(--c)" data-s="Sprint 2 · First real learners"><ul><li>DQN moved onto the runner</li><li>NFSP on top of DQN</li><li>First Rainbow parts: dueling, 3-step returns</li></ul><span class="out">hands to <b>A</b>: DQN + NFSP checkpoints</span></div>
+  <div class="cell" style="--k:var(--c)" data-s="Sprint 3 · Comparison &amp; co-training"><ul><li>Rainbow: prioritised replay, distributional, noisy nets</li><li>DQN / NFSP / Rainbow tuning</li><li>Runs one co-training condition</li></ul><span class="out">delivers: <b>all non-PPO agents</b></span></div>
+
+  <div class="goalrow">
+    <div class="goal"><b>Demo:</b> heuristic beats random; runner tests pass; DQN beats random</div>
+    <div class="goal"><b>Demo:</b> 4p PPO beats heuristic; NFSP trained; first rating table</div>
+    <div class="goal"><b>Demo:</b> algorithm ratings + first emergent-behaviour charts</div>
+  </div>
+</div>
+<p class="muted" style="font-size:.85rem">Person A/B/C are placeholders: put names in when you assign lanes. Sprint length is your call; 1–2 weeks each fits the scope.</p>
+
+<!-- ======================================================= STARTING POINT -->
+<h2>Starting point: already built</h2>
+<p>The sprints only cover work still to do. This is already on <code>main</code>, tested, and everyone builds on it:</p>
+<div class="card scroll"><table>
+  <tr><th>What</th><th>Where</th><th>What it gives you</th></tr>
+  <tr><td><b>The environment</b></td><td><code>buckshot_env.py</code></td><td>4-seat table for 2–4 players (65 inputs, 44 actions, fixed sizes); everything seat-relative so one network plays any seat; adrenaline picks its victim; place-based rewards (+1 … −1, zero-sum); jam flag clears when the skip is served; phones-used count per player; <code>env.decode(i)</code> for readable actions</td></tr>
+  <tr><td><b>Behaviour event log</b></td><td><code>buckshot_env.py</code> (<code>env.events</code>)</td><td>Every move with the table before it (HP, leaders, shell counts, the actor's chance the chamber is live) and what happened (shell, damage, kills). Source for the recent-events block</td></tr>
+  <tr><td><b>Behaviour stats</b></td><td><code>behavior.py</code></td><td>Run games with several policies seated at random; win rate and place per agent, self-shot rate by odds, leader and weakest targeting, who-targets-whom, item use</td></tr>
+  <tr><td><b>Env tests</b></td><td><code>tests/test_env.py</code></td><td>16 tests: PettingZoo API, fixed sizes, rewards by place, seat-relative shooting, steal victim, jam skip, empty seats, event log and odds, logging on/off identical. Run with <code>python -m pytest tests</code></td></tr>
+  <tr><td><b>Guides</b></td><td><code>docs/environment_explainer.html</code>, <code>docs/training_plan.html</code></td><td>How the game and env work; the full training plan these sprints come from</td></tr>
+</table></div>
+<p class="muted">Needs <code>numpy</code>, <code>gymnasium</code>, <code>pettingzoo</code> and <code>pytest</code>. Pinned in <code>requirements.txt</code>.</p>
+
+<!-- ======================================================= DAY 0 -->
+<h2>Day 0: agree the contracts <span class="muted" style="font-size:.6em;font-weight:400">done, in the repo</span></h2>
+<p>Parallel work only stays parallel if everyone codes against the same interfaces. These are now in <code>marl/types.py</code> and <code>marl/checkpoint.py</code>, checked by <code>tests/test_contracts.py</code>. Changing them needs a pull request reviewed by <b>both</b> other people. Setup, branch names and run naming are in <code>CONTRIBUTING.md</code>.</p>
+<pre><code><span class="c"># marl/types.py: the only file all three depend on</span>
+@dataclass
+class Transition:                    <span class="c"># one seat, from its move to its next move</span>
+    obs: np.ndarray; mask: np.ndarray; action: int
+    reward: float                    <span class="c"># collected since this seat's last move</span>
+    next_obs: np.ndarray; next_mask: np.ndarray
+    terminated: bool; truncated: bool
+    game_id: int; seat: str          <span class="c"># lets PPO / Rainbow rebuild each seat's sequence</span>
+    extras: dict                     <span class="c"># learner-specific: log-prob, value, ...</span>
+
+class Policy(Protocol):
+    name: str; algo: str             <span class="c"># algo = registry key for loading checkpoints</span>
+    learning: bool
+    def act(self, obs, mask, explore=True) -> tuple[np.ndarray, list[dict]]: ...   <span class="c"># batched; extras per row</span>
+    def save(self, path): ...
+    @classmethod
+    def load(cls, path) -> "Policy": ...
+
+class Learner(Protocol):
+    policy: Policy
+    def add(self, transitions: list[Transition]): ...   <span class="c"># PPO, DQN, NFSP, Rainbow</span>
+    def ready(self) -> bool: ...                        <span class="c"># enough data to learn?</span>
+    def update(self) -> dict[str, float]: ...           <span class="c"># returns stats to log</span></code></pre>
+<div class="card">
+<h3 style="margin-top:0">Also settle on day 0</h3>
+<ul>
+  <li><b>Observation size comes from the env</b> (<code>env_dims(env)</code> in <code>marl/types.py</code>), never hard-coded. It changes from 65 to 106 during Sprint 1.</li>
+  <li><b>Checkpoint format:</b> one folder per snapshot, <code>&lt;run&gt;/&lt;name&gt;-&lt;moves&gt;/</code>, with the policy's files and a <code>meta.json</code> (algorithm, moves, sizes, config). Classes register with <code>@register("ppo")</code>, so <code>load_checkpoint(path)</code> rebuilds any agent and refuses one built for the wrong observation size.</li>
+  <li><b>Git:</b> one branch per person per sprint (<code>a/s1-recent-events</code>…), small pull requests into <code>main</code>, one reviewer from another lane.</li>
+  <li><b>Three laptops, one setup:</b> pinned <code>requirements.txt</code> (wandb and openskill included), <code>python -m pytest tests</code> passing on every laptop, one W&amp;B project with runs named <code>&lt;laptop&gt;-&lt;algo&gt;-&lt;date&gt;</code>, and a shared checkpoint store so any laptop can load any agent.</li>
+</ul>
+</div>
+
+<h3>Who owns which files</h3>
+<div class="card scroll"><table>
+  <tr><th>Owner</th><th>Files</th></tr>
+  <tr><td><i class="who" style="background:var(--a)"></i>A</td><td><code>buckshot_env.py</code>, <code>behavior.py</code>, <code>marl/policies/bots.py</code>, <code>marl/evaluate.py</code>, <code>marl/league.py</code></td></tr>
+  <tr><td><i class="who" style="background:var(--b)"></i>B</td><td><code>marl/types.py</code> (shared, lead), <code>marl/runner.py</code>, <code>marl/buffers.py</code>, <code>marl/policies/nets.py</code>, <code>marl/learners/ppo.py</code>, <code>marl/train.py</code>, <code>configs/</code></td></tr>
+  <tr><td><i class="who" style="background:var(--c)"></i>C</td><td><code>marl/learners/dqn.py</code>, <code>marl/learners/nfsp.py</code>, <code>marl/learners/rainbow.py</code>, <code>marl/replay.py</code> (incl. prioritised)</td></tr>
+</table></div>
+<p class="muted">Anyone may read anything. Edits to someone else's file go through a pull request they review.</p>
+
+<!-- ======================================================= SPRINT 1 -->
+<h2>Sprint 1 · Foundations</h2>
+<p><b>Goal:</b> everything needed to train exists and is tested, built side by side. Nobody waits on anybody: C trains DQN with its own small loop against bots, so it doesn't need the runner yet.</p>
+<div class="sprint">
+  <div class="task"><h4><i class="who" style="background:var(--a)"></i>A · Env &amp; eval</h4>
+    <ul>
+      <li>Recent-events block: per other seat, since my last turn: shot self, shot me, shot others, damage dealt, 9 item uses; plus live/blank shells spent. Obs 65 → 106. Extend <code>tests/test_env.py</code> to cover it.</li>
+      <li>Real shell loads from the game files (GDRE Tools on your own copy).</li>
+      <li>Random bot and heuristic bot.</li>
+      <li><code>evaluate.py</code>: tournaments with rotated seats and lineups, openskill ratings, <code>behavior.py</code> summary.</li>
+    </ul>
+    <dl><dt>Done when</dt><dd>Env tests pass at 106 inputs. Heuristic clearly out-rates random.</dd>
+    <dt>Unblocks</dt><dd>Final input size for B and C; bots and eval for everyone.</dd></dl></div>
+  <div class="task"><h4><i class="who" style="background:var(--b)"></i>B · Runner &amp; PPO</h4>
+    <ul>
+      <li>Lead the day-0 contracts.</li>
+      <li><code>runner.py</code>: K worker processes, batched calls per policy, one open transition per (game, seat), terminated vs truncated handled.</li>
+      <li>Unit tests with scripted games where the correct transitions are known.</li>
+      <li>Throughput benchmark with random policies.</li>
+    </ul>
+    <dl><dt>Done when</dt><dd>Scripted-game tests pass. ≥15k moves/s with random policies.</dd>
+    <dt>Unblocks</dt><dd>C moves DQN onto the runner in Sprint 2.</dd></dl></div>
+  <div class="task"><h4><i class="who" style="background:var(--c)"></i>C · DQN, NFSP &amp; Rainbow</h4>
+    <ul>
+      <li>Double DQN: Q-network, masked action choice, masked targets, target network.</li>
+      <li>Replay buffer storing next-state masks.</li>
+      <li>A small single-agent loop: DQN in one seat, bots in the others. Throwaway, just to train before the runner exists.</li>
+    </ul>
+    <dl><dt>Done when</dt><dd>2-player DQN beats random convincingly in that loop.</dd>
+    <dt>Unblocks</dt><dd>A working DQN to port in Sprint 2.</dd></dl></div>
+</div>
+<div class="callout"><b>Sprint 1 demo</b>Heuristic beats random in a tournament with ratings. Runner tests pass and throughput is measured. DQN beats random. Merge all three lanes into <code>main</code>.</div>
+
+<!-- ======================================================= SPRINT 2 -->
+<h2>Sprint 2 · First real learners</h2>
+<p><b>Goal:</b> PPO, DQN and NFSP all train through the same runner and loop, against a pool of past selves.</p>
+<div class="sprint">
+  <div class="task"><h4><i class="who" style="background:var(--a)"></i>A · Env &amp; eval</h4>
+    <ul>
+      <li><code>league.py</code>: checkpoint pool and seating sampler (about 50% latest learner, 40% past snapshots, 10% heuristic bot).</li>
+      <li>Hook scheduled evaluation into the training loop.</li>
+      <li>Log behaviour metrics (self-shot curve, leader and weakest targeting) during training.</li>
+    </ul>
+    <dl><dt>Done when</dt><dd>B and C can turn on the pool from a config. Eval runs on a schedule.</dd>
+    <dt>Watch</dt><dd>B needs the pool mid-sprint: ship a minimal version early.</dd></dl></div>
+  <div class="task"><h4><i class="who" style="background:var(--b)"></i>B · Runner &amp; PPO</h4>
+    <ul>
+      <li>PPO learner, adapted from CleanRL, with masks stored and reused in updates, and entropy over legal moves only.</li>
+      <li><code>train.py</code> driven by configs, with logging and checkpoints.</li>
+      <li>2-player self-play to check it works, then 4-player.</li>
+    </ul>
+    <dl><dt>Done when</dt><dd>4-player PPO beats the heuristic bot and older snapshots.</dd>
+    <dt>Until the pool lands</dt><dd>Seat the latest PPO everywhere.</dd></dl></div>
+  <div class="task"><h4><i class="who" style="background:var(--c)"></i>C · DQN, NFSP &amp; Rainbow</h4>
+    <ul>
+      <li>Move DQN onto the runner as a Policy + Learner. Delete the throwaway loop.</li>
+      <li>NFSP: average-policy network, reservoir buffer, mixing parameter η.</li>
+      <li>First Rainbow upgrades on DQN: dueling network, 3-step returns. Keep each only if it beats the version before.</li>
+      <li>Self-play runs for DQN and NFSP on laptop C.</li>
+    </ul>
+    <dl><dt>Done when</dt><dd>NFSP beats the heuristic bot. DQN and NFSP checkpoints load in A's tournament.</dd></dl></div>
+</div>
+<div class="callout"><b>Sprint 2 demo</b>A first rating table with PPO, DQN, NFSP snapshots and the bots, plus each one's behaviour profile.</div>
+
+<!-- ======================================================= SPRINT 3 -->
+<h2>Sprint 3 · Comparison and co-training</h2>
+<p><b>Goal:</b> know how the algorithms compare on their own, then put them at one table and watch what emerges. All three laptops co-train at once: each runs one condition (one co-training table is one process on one laptop), all logging to the same W&amp;B project.</p>
+<div class="sprint">
+  <div class="task"><h4><i class="who" style="background:var(--a)"></i>A · Env &amp; eval</h4>
+    <ul>
+      <li>Algorithm comparison: each trained to similar strength, same move budget, 3+ seeds, big frozen tournament.</li>
+      <li>Configs for the balanced table and the one-strong-player table.</li>
+      <li>Run the one-strong-player condition on laptop A.</li>
+      <li>Behaviour-over-time reports from the co-training runs.</li>
+    </ul>
+    <dl><dt>Done when</dt><dd>A short results write-up: ratings, behaviour per algorithm, first emergent patterns.</dd></dl></div>
+  <div class="task"><h4><i class="who" style="background:var(--b)"></i>B · Runner &amp; PPO</h4>
+    <ul>
+      <li>Several separate learners in one loop, randomly seated.</li>
+      <li>Equal move budgets per learner, 10–20% frozen opponents kept in the mix.</li>
+      <li>Run the balanced condition on laptop B; keep the long runs stable.</li>
+    </ul>
+    <dl><dt>Done when</dt><dd>Balanced and one-strong-player co-training runs complete with logs and checkpoints.</dd></dl></div>
+  <div class="task"><h4><i class="who" style="background:var(--c)"></i>C · DQN, NFSP &amp; Rainbow</h4>
+    <ul>
+      <li>Finish Rainbow: prioritised replay (smaller buffer, 100k), distributional output over −1…+1, noisy layers. One at a time, each checked against the last.</li>
+      <li>Hand Rainbow checkpoints to A by mid-sprint for the comparison.</li>
+      <li>Tune DQN, NFSP and Rainbow to the strength bar.</li>
+      <li>Run the extra-seeds co-training condition on laptop C.</li>
+    </ul>
+    <dl><dt>Done when</dt><dd>DQN, NFSP and Rainbow all meet the strength bar and load in A's tournament.</dd></dl></div>
+</div>
+<div class="callout"><b>Sprint 3 demo</b>Rating table across algorithms and the first emergent-behaviour charts: who gets targeted when someone leads, and how it changes over training.</div>
+
+<!-- ======================================================= RISKS -->
+<h2>Where parallel work can break</h2>
+<div class="card scroll"><table>
+  <tr><th>Risk</th><th>What it looks like</th><th>Guard</th></tr>
+  <tr><td>Interface drift</td><td>Someone quietly changes <code>Transition</code> and another lane breaks</td><td>Changes to <code>types.py</code> need both other people's review</td></tr>
+  <tr><td>Input size change</td><td>Networks built for 65 inputs fail at 106</td><td>Always read the size from the env; A announces when 106 lands</td></tr>
+  <tr><td>Runner bugs</td><td>Agents learn slowly or strangely, nothing crashes</td><td>Scripted-game tests in Sprint 1, run on every change</td></tr>
+  <tr><td>League late in Sprint 2</td><td>B and C stuck on pure self-play</td><td>A ships a minimal pool in the first days of Sprint 2</td></tr>
+  <tr><td>Strength mismatch</td><td>One algorithm far stronger skews the comparison</td><td>Same move budget, strength bar against bots before co-training</td></tr>
+  <tr><td>Results scattered over laptops</td><td>Runs and checkpoints only on the laptop that made them</td><td>One W&amp;B project for all; snapshots to the shared checkpoint store</td></tr>
+  <tr><td>Laptops differ</td><td>Different speeds or library versions make runs disagree</td><td>Pinned <code>requirements.txt</code>; budgets and charts in moves played, not hours</td></tr>
+</table></div>
+
+<h2>Rhythm</h2>
+<ul>
+  <li><b>Daily:</b> 10-minute check-in. What landed, what's blocked, any interface change coming.</li>
+  <li><b>Mid-sprint:</b> one integration check: pull <code>main</code>, run every lane's tests together.</li>
+  <li><b>End of sprint:</b> demo against the goals above, merge, adjust the next sprint.</li>
+</ul>
+
+<h2>Decisions for the team</h2>
+<div class="card scroll"><table>
+  <tr><th>Decision</th><th>Default</th></tr>
+  <tr><td>Who takes which lane</td><td>Whoever knows the most about networks takes B (runner and PPO are the critical path)</td></tr>
+  <tr><td>Sprint length</td><td>2 weeks</td></tr>
+  <tr><td>Tracking</td><td>GitHub issues, one per task above, labelled by lane and sprint</td></tr>
+  <tr><td>Logging tool</td><td>W&amp;B, so all three laptops' runs land in one place</td></tr>
+  <tr><td>Where checkpoints live</td><td>W&amp;B artifacts (or a shared drive)</td></tr>
+</table></div>
+
+<footer>Built from <code>docs/training_plan.html</code> (phases 0–6) on <code>main</code> at c701e92. Companion pages: <code>docs/environment_explainer.html</code>, <code>docs/training_plan.html</code>.</footer>
+</main>
+</body>
+</html>

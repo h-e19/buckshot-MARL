@@ -91,7 +91,6 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
   <div class="done"><b>Done</b>Environment: 4 seats, seat-relative, masked actions, place-based rewards</div>
   <div class="done"><b>Done</b>Behaviour log (<code>env.events</code>) and <code>behavior.py</code> stats</div>
   <div class="todo"><b>To do</b>Real shell-load numbers from the game files</div>
-  <div class="todo"><b>To do</b>Push access to GitHub (403 for this machine's account)</div>
   <div class="todo"><b>To do</b>Recent-events block in the observation (8.1)</div>
   <div class="todo"><b>To do</b>Everything in this plan from Part 3 onward</div>
 </div>
@@ -105,7 +104,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
   <li><a href="#p5">The architecture</a></li>
   <li><a href="#p6">The training loop</a></li>
   <li><a href="#p7">The tricky part: turns and transitions</a></li>
-  <li><a href="#p8">The algorithms: PPO, DQN, NFSP, ES</a></li>
+  <li><a href="#p8">The algorithms: PPO, DQN, NFSP, Rainbow</a></li>
   <li><a href="#p9">Opponents and the league</a></li>
   <li><a href="#p10">Measuring strength and behaviour</a></li>
   <li><a href="#p11">Roadmap: phases and time budgets</a></li>
@@ -172,7 +171,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
 <h3><span class="n">2.5</span>The mask stops impossible moves</h3>
 <p>Most of the 44 moves are illegal at any moment. The env gives a mask (1 = legal). Before picking, we set illegal moves' scores to −∞ so their probability is exactly 0. The agent never has to <em>learn</em> the rules, and never gets punished for breaking them.</p>
 
-<div class="callout info"><b>That's enough RL to follow the rest.</b> Part 8 comes back to the details: exactly how PPO, DQN, NFSP and ES learn.</div>
+<div class="callout info"><b>That's enough RL to follow the rest.</b> Part 8 comes back to the details: exactly how PPO, DQN, NFSP and Rainbow learn.</div>
 </section>
 
 <!-- ============================================================ PART 3 -->
@@ -196,7 +195,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
 <p>Fix for both: keep a <b>pool of past versions</b> and mix them in as opponents (Part 9).</p>
 
 <h3><span class="n">3.4</span>Heterogeneous agents: the goal</h3>
-<p>Instead of one shared network, each seat can be a <em>different</em> agent: a PPO network, a DQN, an NFSP agent, maybe an evolved (ES) one. If they all keep learning at the same table, each one is adapting to the others. That's where emergent behaviour comes from, and it's the main research goal.</p>
+<p>Instead of one shared network, each seat can be a <em>different</em> agent: a PPO network, a DQN, an NFSP agent, a Rainbow agent. If they all keep learning at the same table, each one is adapting to the others. That's where emergent behaviour comes from, and it's the main research goal.</p>
 </section>
 
 <!-- ============================================================ PART 4 -->
@@ -209,16 +208,16 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
   <tr><th>Library</th><th>What it does</th><th>Fit</th><th>Why</th></tr>
   <tr><td><b>PettingZoo</b></td><td>Standard API for multi-agent games</td><td class="ok">Using</td><td>Our env already speaks it. Installed.</td></tr>
   <tr><td><b>PyTorch</b></td><td>Neural networks and training</td><td class="ok">Using</td><td>Installed (2.12, CPU). Our networks are small, so CPU is fine.</td></tr>
-  <tr><td><b>CleanRL</b> (as reference code)</td><td>Single-file PPO and DQN</td><td class="ok">Copy &amp; adapt</td><td>Readable, well-tested implementations to base our learners on. NFSP and ES are small additions on top. Not installed as a package.</td></tr>
+  <tr><td><b>CleanRL</b> (as reference code)</td><td>Single-file PPO and DQN</td><td class="ok">Copy &amp; adapt</td><td>Readable, well-tested implementations to base our learners on. NFSP and the Rainbow upgrades are built on top of the DQN file. Not installed as a package.</td></tr>
   <tr><td><b>openskill</b></td><td>Ratings for multiplayer games with places</td><td class="ok">Using</td><td>Handles 1st–4th finishes, not just win/lose.</td></tr>
   <tr><td><b>TensorBoard</b> or <b>Weights &amp; Biases</b></td><td>Charts of training runs</td><td class="ok">Pick one</td><td>W&amp;B is nicer for comparing many runs. TensorBoard is fully local.</td></tr>
-  <tr><td><b>SB3 + sb3-contrib</b></td><td>Polished single-agent PPO, DQN, MaskablePPO</td><td class="meh">Maybe, stage 1 only</td><td>Treats everything as one learner. Fine for one-network self-play, awkward when several agents learn together. No NFSP or ES.</td></tr>
+  <tr><td><b>SB3 + sb3-contrib</b></td><td>Polished single-agent PPO, DQN, MaskablePPO</td><td class="meh">Maybe, stage 1 only</td><td>Treats everything as one learner. Fine for one-network self-play, awkward when several agents learn together. No NFSP or Rainbow.</td></tr>
   <tr><td><b>RLlib (Ray)</b></td><td>Large-scale multi-agent RL</td><td class="meh">Not now</td><td>Powerful but heavy and hard to debug. Mixing PPO and DQN learners at one table is painful. Likely needs an older Python than your 3.14.</td></tr>
   <tr><td><b>Tianshou</b></td><td>RL library with PettingZoo support</td><td class="meh">Alternative</td><td>Has masking and DQN, but a smaller community and frequent API changes.</td></tr>
   <tr><td><b>BenchMARL / TorchRL</b></td><td>Cooperative algorithms (MAPPO, QMIX)</td><td class="muted">Later</td><td>Only if we build a team mode.</td></tr>
 </table></div>
 
-<div class="callout good"><b>Decision: a thin framework of our own, on PyTorch</b>No library cleanly does "PPO, DQN, NFSP and ES agents all learning at the same turn-based 4-player table". Writing our own runner (a few hundred lines) and adapting CleanRL's algorithms gives full control and readable code, and every experiment becomes a config change.</div>
+<div class="callout good"><b>Decision: a thin framework of our own, on PyTorch</b>No library cleanly does "PPO, DQN, NFSP and Rainbow agents all learning at the same turn-based 4-player table". Writing our own runner (a few hundred lines) and adapting CleanRL's algorithms gives full control and readable code, and every experiment becomes a config change.</div>
 </section>
 
 <!-- ============================================================ PART 5 -->
@@ -263,7 +262,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
 
   <rect x="620" y="140" width="180" height="92" rx="12" fill="var(--surface)" stroke="var(--purple)"/>
   <text x="710" y="168" text-anchor="middle" font-size="14" font-weight="600">② Policies</text>
-  <text x="710" y="188" text-anchor="middle" font-size="11" class="m">PPO · DQN · NFSP · ES</text>
+  <text x="710" y="188" text-anchor="middle" font-size="11" class="m">PPO · DQN · NFSP · Rainbow</text>
   <text x="710" y="204" text-anchor="middle" font-size="11" class="m">heuristic bots</text>
   <text x="710" y="220" text-anchor="middle" font-size="11" class="m">one shared interface</text>
 
@@ -309,10 +308,10 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
 <p>The middleman between envs and policies. Each tick it collects "who acts next" from every env, groups the requests <b>by policy</b> so each network runs once on a batch, sends actions back, and stitches together each seat's experience. Part 7 is all about getting this right.</p>
 
 <h4>④ Buffers</h4>
-<p>Storage for experience, one per learning policy. Shaped differently per algorithm: PPO keeps one fresh batch and throws it away after learning; DQN keeps a big rolling history (replay buffer); NFSP keeps that plus a long-term sample of its own choices; ES keeps no transitions at all, only each copy's game results.</p>
+<p>Storage for experience, one per learning policy. Shaped differently per algorithm: PPO keeps one fresh batch and throws it away after learning; DQN keeps a big rolling history (replay buffer); NFSP keeps that plus a long-term sample of its own choices; Rainbow keeps a smaller history that it replays by how surprising each transition was.</p>
 
 <h4>⑤ Learners</h4>
-<p>The algorithm code that turns a buffer into better network weights: PPO, DQN, NFSP, ES (Part 8). Each learning policy has exactly one learner.</p>
+<p>The algorithm code that turns a buffer into better network weights: PPO, DQN, NFSP, Rainbow (Part 8). Each learning policy has exactly one learner.</p>
 
 <h4>⑥ League / matchmaker</h4>
 <p>Decides the seating for every game: which policy at which seat, learning or frozen. This one component is how you switch between experiments (Part 9).</p>
@@ -332,7 +331,7 @@ marl/
     bots.py              <span class="c"># random + heuristic bots</span>
     nets.py              <span class="c"># MLP networks with masking</span>
   learners/
-    ppo.py  dqn.py  nfsp.py  es.py   <span class="c"># ⑤ (PPO and DQN adapted from CleanRL)</span>
+    ppo.py  dqn.py  nfsp.py  rainbow.py   <span class="c"># ⑤ (PPO and DQN adapted from CleanRL)</span>
   buffers.py             <span class="c"># ④</span>
   runner.py              <span class="c"># ③ workers + turn routing + transitions</span>
   league.py              <span class="c"># ⑥ + ⑦ seating rules and checkpoint pool</span>
@@ -379,10 +378,20 @@ for iteration in range(N):
   <tr><th>Experiment</th><th>Seating rule</th><th>Who learns</th></tr>
   <tr><td>Stage 1 self-play</td><td>Shared network at most seats, pool snapshots and bots at the rest</td><td>The one shared network</td></tr>
   <tr><td>Tournament</td><td>Frozen agents, every lineup and seat rotated</td><td>Nobody</td></tr>
-  <tr><td>Heterogeneous co-training</td><td>PPO, DQN, NFSP (and ES) agents seated at random</td><td>All of them, separately</td></tr>
+  <tr><td>Heterogeneous co-training</td><td>PPO, DQN, NFSP, Rainbow agents seated at random</td><td>All of them, separately</td></tr>
   <tr><td>Imbalance study</td><td>One strong frozen agent + three learners</td><td>The three</td></tr>
-  <tr><td>Algorithm comparison</td><td>PPO vs DQN vs NFSP vs ES, same budget</td><td>Each trained separately, then a tournament</td></tr>
+  <tr><td>Algorithm comparison</td><td>PPO vs DQN vs NFSP vs Rainbow, same budget</td><td>Each trained separately, then a tournament</td></tr>
 </table></div>
+
+<h3><span class="n">6.3</span>Three laptops</h3>
+<p>One training run (including one co-training table) runs as <b>one process on one laptop</b>: every agent at a table has to be in the same loop to share games. So three laptops don't make one run faster. They let <b>three runs happen at once</b>: three algorithms during development, then three co-training conditions or seeds later.</p>
+<ul>
+  <li><b>Same code, same versions:</b> everyone runs from <code>main</code> with pinned <code>requirements.txt</code>.</li>
+  <li><b>One place for results:</b> all runs log to one W&amp;B project, named by laptop and experiment.</li>
+  <li><b>Shared checkpoints:</b> snapshots go to a shared store (W&amp;B artifacts or a shared drive), so any laptop can load any agent as an opponent or for a tournament.</li>
+  <li><b>Compare by moves, not hours:</b> laptops differ in speed, so budgets and charts use moves played.</li>
+</ul>
+<p class="muted">Spreading one run across several laptops is possible (e.g. with Ray), but the networking and debugging cost isn't worth it at this size.</p>
 </section>
 
 <!-- ============================================================ PART 7 -->
@@ -438,15 +447,15 @@ for iteration in range(N):
 <!-- ============================================================ PART 8 -->
 <section class="part" id="p8">
 <div class="kicker">Part 8 · Harder</div>
-<h2>The algorithms: PPO, DQN, NFSP, ES</h2>
+<h2>The algorithms: PPO, DQN, NFSP, Rainbow</h2>
 <p class="intro">Different ways to learn, all seeing the same inputs. Different enough that having them at one table makes heterogeneous MARL meaningful.</p>
 
 <div class="card tablewrap"><table>
   <tr><th>Algorithm</th><th>How it learns</th><th>Extra work</th><th>Role</th></tr>
   <tr><td><b>PPO</b></td><td>From current games, with credit for each move</td><td>The base</td><td>Main workhorse</td></tr>
-  <tr><td><b>DQN</b> (Double)</td><td>Scores each move, learns from a memory of past games</td><td>Moderate</td><td>A different style of learner</td></tr>
+  <tr><td><b>DQN</b> (Double)</td><td>Scores each move, learns from a memory of past games</td><td>Moderate</td><td>Baseline, and the foundation for the next two</td></tr>
   <tr><td><b>NFSP</b></td><td>DQN plus a second network that learns its own average behaviour</td><td>Small, on top of DQN</td><td>Built for hidden-information games; steadier than DQN in self-play</td></tr>
-  <tr><td><b>ES</b> <span class="pill">optional</span></td><td>Tries random changes to the whole network, keeps what wins more</td><td>Small (~100 lines)</td><td>The wildcard: no move-by-move credit at all</td></tr>
+  <tr><td><b>Rainbow</b></td><td>DQN with six proven upgrades combined</td><td>Moderate, on top of DQN, one upgrade at a time</td><td>The strongest move-scoring agent: a sharp best reply</td></tr>
 </table></div>
 
 <h3><span class="n">8.1</span>What every agent sees: observation + recent events</h3>
@@ -467,7 +476,6 @@ for iteration in range(N):
   <li><b>Store the mask with the transition.</b> When PPO recomputes probabilities during learning, or DQN computes "best next action", it must apply the <em>same</em> mask (DQN: the mask of the <em>next</em> state).</li>
   <li><b>Entropy over legal moves only</b> (PPO). Otherwise the "stay curious" bonus pushes probability toward impossible moves.</li>
 </ol>
-<p>ES only uses the first: its networks just pick moves, and it never recomputes probabilities.</p>
 
 <h3><span class="n">8.3</span>PPO: Proximal Policy Optimisation <span class="pill mid">main workhorse</span></h3>
 <p><b>Idea:</b> play a batch with the current policy, work out which moves were better or worse than expected, nudge the policy toward the good ones, but <em>not too far</em> in one go.</p>
@@ -516,18 +524,32 @@ for iteration in range(N):
 </ol>
 <p>Both networks apply the mask. Extra code over DQN: one more network, one more buffer, one classification loss.</p>
 
-<h3><span class="n">8.6</span>ES: Evolution Strategies <span class="pill">optional</span> <span class="pill easy">simple code</span></h3>
-<p><b>Idea:</b> forget move-by-move credit entirely. Take the current network, make many slightly different copies by adding random noise to all its weights, let each copy play a batch of games, and move the network toward the copies that finished better. Repeat.</p>
-<ol>
-  <li>Make 32 pairs of copies: weights + noise and weights − noise (pairs cancel out luck).</li>
-  <li>Each copy plays ~50–100 games; its <b>score</b> is its average place reward.</li>
-  <li>Move the weights toward the noise directions that scored well. That's one update.</li>
-</ol>
+<h3><span class="n">8.6</span>Rainbow: DQN with six upgrades <span class="pill mid">built on DQN</span></h3>
+<p><b>Idea:</b> Rainbow is not a new algorithm but DQN with six well-tested improvements combined. Together they make it learn much faster and more reliably than plain DQN. We already have the first one (Double DQN), so it grows out of 8.4 one piece at a time.</p>
+<div class="card tablewrap"><table>
+  <tr><th>Upgrade</th><th>What it does</th><th>Why it helps here</th></tr>
+  <tr><td><b>Double Q</b></td><td>One network picks the next move, the other scores it</td><td>Stops scores drifting too high. Already in 8.4.</td></tr>
+  <tr><td><b>Dueling</b></td><td>Splits the output into "how good is this position" + "how much better is each move"</td><td>Most positions are decided by HP and shells, not the exact move; it learns that part once</td></tr>
+  <tr><td><b>Multi-step returns</b></td><td>Looks 3 of its own moves ahead before trusting its own estimate</td><td>Rewards only come at the end, so credit reaches early moves faster</td></tr>
+  <tr><td><b>Prioritised replay</b></td><td>Replays surprising transitions more often</td><td>Learns more from rare moments (a sawed live round, a kill)</td></tr>
+  <tr><td><b>Distributional (C51)</b></td><td>Predicts the spread of possible results, not just the average</td><td>A perfect fit: our results always lie between −1 and +1, and the game is luck-heavy</td></tr>
+  <tr><td><b>Noisy networks</b></td><td>Exploration through learned randomness in the weights, instead of ε</td><td>It decides for itself where to keep exploring</td></tr>
+</table></div>
 <ul>
-  <li><b>Why include it:</b> it learns in a completely different way from the others: no value network, no buffer, no credit for individual moves. If it ends up playing differently, that's real heterogeneity.</li>
-  <li><b>Costs:</b> it needs many games per update (thousands), which suits our cheap, parallel env but is slow on sample counts. The runner treats each noisy copy as a frozen policy for a few games, then reports game results instead of transitions.</li>
-  <li><b>Why optional:</b> it may be too sample-hungry to keep up in co-training. Try it once PPO and DQN/NFSP work.</li>
+  <li><b>Masking:</b> act on the best <em>legal</em> move by expected score (the mean of the predicted spread). Targets use the next state's mask. Noisy networks don't change this.</li>
+  <li><b>Multi-step in a turn-based game:</b> "3 steps" means 3 of this seat's own transitions, with the reward collected across them. The runner already builds per-seat transitions, so this is a buffer detail.</li>
+  <li><b>Changing opponents:</b> prioritised replay keeps reaching for old surprising games, which may be against opponents that no longer exist. Use a smaller buffer than plain DQN (e.g. 100k).</li>
+  <li><b>Add the upgrades one at a time</b> and check each beats the version before it. If one makes things worse in our game, leave it out. Then "Rainbow" means "the combination that works here".</li>
 </ul>
+<div class="card tablewrap"><table>
+  <tr><th>Setting</th><th>Starting point</th><th>Meaning</th></tr>
+  <tr><td>Multi-step n</td><td>3</td><td>Own moves looked ahead</td></tr>
+  <tr><td>Distribution</td><td>51 points from −1 to +1</td><td>Possible final results it can predict</td></tr>
+  <tr><td>Prioritised replay</td><td>α = 0.5, β rising 0.4 → 1</td><td>How strongly to favour surprising transitions, and how much to correct for it</td></tr>
+  <tr><td>Noisy layers</td><td>initial noise 0.5</td><td>Starting exploration</td></tr>
+  <tr><td>Learning rate · buffer</td><td>6.25e-5 · 100k</td><td>Lower rate than DQN; smaller buffer for changing opponents</td></tr>
+</table></div>
+<p><b>Is it different enough from DQN and NFSP?</b> All three score moves, but they play differently: Rainbow plays a sharp best reply to current opponents, NFSP plays a smoothed average of its past replies, and PPO learns probabilities directly. Plain DQN stays as the baseline both are measured against.</p>
 
 <h3><span class="n">8.7</span>The algorithm comparison</h3>
 <p>Train each algorithm to a similar strength against the fixed bots (same move budget, 3+ random seeds each), then run a frozen tournament between all of them. That gives you a rating and a behaviour profile per algorithm before they ever co-train, so you know each one's style in isolation.</p>
@@ -551,7 +573,7 @@ for iteration in range(N):
 
 <h3><span class="n">9.2</span>Stage 2: heterogeneous co-training</h3>
 <ol>
-  <li><b>Pre-train each agent type</b> (PPO, DQN, NFSP, and ES if used) with stage 1 until each reaches a similar rating against the fixed bots.</li>
+  <li><b>Pre-train each agent type</b> (PPO, DQN, NFSP, Rainbow) with stage 1 until each reaches a similar rating against the fixed bots.</li>
   <li><b>Seat them together at random</b>, all learning. Keep a slice of frozen opponents (10–20%) so nobody fits only to the others' latest habits.</li>
   <li><b>Equal budget:</b> same number of moves per agent. Compare by moves, not by clock time.</li>
   <li><b>Watch ratings and behaviour over time</b>, not just at the end. Emergent behaviour shows up as <em>changes</em> in targeting patterns.</li>
@@ -596,11 +618,11 @@ for iteration in range(N):
 <section class="part" id="p11">
 <div class="kicker">Part 11 · Plan</div>
 <h2>Roadmap: phases and time budgets</h2>
-<p class="intro">Each phase ends with something you can check. Time estimates are rough, for this 12-core CPU machine.</p>
+<p class="intro">Each phase ends with something you can check. Time estimates are rough, per laptop (measured on one with 12 CPU cores). With three laptops, independent runs go side by side.</p>
 
 <div class="phase"><h4><span class="num">0</span>Housekeeping</h4>
-<dl><dt>Do</dt><dd>Fix GitHub push access. Get the real shell-load numbers from the game files (GDRE Tools on your own copy) and put them in <code>_load_shells</code>. Pick TensorBoard or W&amp;B.</dd>
-<dt>Done when</dt><dd>Branch pushed. Shell loads match the game.</dd></dl></div>
+<dl><dt>Do</dt><dd>Get the real shell-load numbers from the game files (GDRE Tools on your own copy) and put them in <code>_load_shells</code>. Set up one W&amp;B project and a shared checkpoint store for the three laptops. Pin library versions in <code>requirements.txt</code>.</dd>
+<dt>Done when</dt><dd>Shell loads match the game. All three laptops run the env tests and log to the same project.</dd></dl></div>
 
 <div class="phase"><h4><span class="num">1</span>Foundations</h4>
 <dl><dt>Build</dt><dd>Recent-events block in the env observation (8.1). Policy interface, random + heuristic bots, the runner with parallel workers, runner unit tests, evaluation with openskill.</dd>
@@ -618,9 +640,9 @@ for iteration in range(N):
 <dt>Time</dt><dd>~50–200M moves: 2 – 8 h.</dd></dl></div>
 
 <div class="phase"><h4><span class="num">4</span>Agent variants</h4>
-<dl><dt>Build</dt><dd>DQN learner (Double DQN, masked), then NFSP on top of it. ES if wanted.</dd>
+<dl><dt>Build</dt><dd>DQN learner (Double DQN, masked), then NFSP and Rainbow on top of it.</dd>
 <dt>Done when</dt><dd>Each algorithm trained to a similar strength. Algorithm comparison (8.7) has results.</dd>
-<dt>Time</dt><dd>Similar per algorithm. ES needs more games for the same strength.</dd></dl></div>
+<dt>Time</dt><dd>Similar per algorithm. Each laptop can train a different one at the same time.</dd></dl></div>
 
 <div class="phase"><h4><span class="num">5</span>Frozen tournament</h4>
 <dl><dt>Do</dt><dd>All variants and bots, rotated lineups and seats, thousands of games.</dd>
@@ -643,13 +665,13 @@ for iteration in range(N):
 <p class="intro">Things the plan can't settle by itself. Each has a default if you don't mind.</p>
 <div class="card tablewrap"><table>
   <tr><th>Decision</th><th>Options</th><th>Default</th></tr>
-  <tr><td>Which agent types</td><td>PPO, DQN, NFSP, ES</td><td>PPO, DQN, NFSP; ES if time allows</td></tr>
+  <tr><td>Which agent types</td><td>PPO, DQN, NFSP, Rainbow</td><td>All four, with DQN as the baseline</td></tr>
   <tr><td>Player counts trained on</td><td>4 only · mix of 2/3/4</td><td>Develop on 2, train on 4</td></tr>
   <tr><td>Our own framework vs a library</td><td>Own (CleanRL-based) · SB3 for stage 1 · RLlib</td><td>Own framework</td></tr>
-  <tr><td>Experiment tracking</td><td>TensorBoard (local) · W&amp;B (account, nicer comparisons)</td><td>TensorBoard</td></tr>
+  <tr><td>Experiment tracking</td><td>TensorBoard (local) · W&amp;B (account, nicer comparisons)</td><td>W&amp;B: it collects runs from all three laptops in one place</td></tr>
   <tr><td>Recent-events contents</td><td>The 41-number block in 8.1 · more or less detail</td><td>As in 8.1</td></tr>
   <tr><td>Shell loads</td><td>Wait for real numbers · start with the placeholder</td><td>Start building now, swap before long runs</td></tr>
-  <tr><td>Compute</td><td>This CPU machine · a GPU machine or cloud</td><td>This machine is enough up to phase 5</td></tr>
+  <tr><td>Compute</td><td>Three laptops · a GPU machine or cloud</td><td>Three laptops, each running its own experiments in parallel</td></tr>
 </table></div>
 </section>
 
@@ -664,9 +686,11 @@ for iteration in range(N):
   <dt>Entropy</dt><dd>How spread-out the move probabilities are. High = exploring, low = decided.</dd>
   <dt>Epsilon-greedy</dt><dd>DQN's exploration: with chance ε pick a random legal move, otherwise the best one.</dd>
   <dt>GAE</dt><dd>Generalised Advantage Estimation: the standard way PPO computes advantages.</dd>
-  <dt>ES (Evolution Strategies)</dt><dd>Learning by trying random changes to the whole network and keeping the ones that win more games.</dd>
+  <dt>Distributional RL</dt><dd>Predicting the whole spread of possible results for a move, not just the average. One of Rainbow's upgrades.</dd>
   <dt>Heterogeneous MARL</dt><dd>Multi-agent learning where agents differ (here: their learning algorithm), not copies of one network.</dd>
   <dt>League</dt><dd>The set of agents, frozen snapshots and bots, plus the rule for who plays whom.</dd>
+  <dt>Prioritised replay</dt><dd>Replaying surprising transitions more often than ordinary ones. One of Rainbow's upgrades.</dd>
+  <dt>Rainbow</dt><dd>DQN with six upgrades combined: double Q, dueling, multi-step returns, prioritised replay, distributional, noisy networks.</dd>
   <dt>Recent events</dt><dd>The part of every agent's input that says what each other player did since its last turn. Our stand-in for memory.</dd>
   <dt>Reservoir buffer</dt><dd>NFSP's long-term sample of its own choices, keeping old and new equally represented.</dd>
   <dt>Mask</dt><dd>1/0 per action: legal or not. Illegal moves get probability zero.</dd>

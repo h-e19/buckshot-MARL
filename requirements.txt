@@ -1,0 +1,9 @@
+# Reference: Python 3.14. Install with: pip install -r requirements.txt
+# Pinned so all three laptops run identical code. Change only by PR.
+numpy==2.4.4
+gymnasium==1.3.0
+pettingzoo==1.28.0
+torch==2.12.1
+pytest==9.2.0
+wandb==0.31.3
+openskill==6.2.0
