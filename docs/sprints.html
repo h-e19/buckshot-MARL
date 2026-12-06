@@ -100,17 +100,17 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
   <div class="hd">Sprint 3<span>Comparison &amp; co-training</span></div>
 
   <div class="lane" style="background:var(--a)">Person A<small>Env &amp; evaluation</small></div>
-  <div class="cell" style="--k:var(--a)" data-s="Sprint 1 · Foundations"><ul><li>Recent-events block (obs 65 → 109)</li><li>Real shell loads</li><li>Random + heuristic bots</li><li>Tournament + openskill ratings</li></ul><span class="out">hands to <b>all</b>: final obs size, bots, eval</span></div>
+  <div class="cell" style="--k:var(--a)" data-s="Sprint 1 · Foundations"><ul><li>Recent-events block (obs 65 → 109)</li><li>Real shell loads</li><li>Random + heuristic bots</li><li>Tournament + openskill ratings</li><li><b>Now, from C:</b> Double DQN on the runner (148 inputs), replay buffer, 4-player self-play on 2 seeds</li></ul><span class="out">hands to <b>all</b>: final obs size, bots, eval · to <b>C</b>: DQN to build NFSP on</span></div>
   <div class="cell" style="--k:var(--a)" data-s="Sprint 2 · First real learners"><ul><li>League: checkpoint pool + seating sampler</li><li>Scheduled eval during training</li><li>Behaviour metrics in the training logs</li></ul><span class="out">hands to <b>B, C</b>: opponent pool</span></div>
   <div class="cell" style="--k:var(--a)" data-s="Sprint 3 · Comparison &amp; co-training"><ul><li>Algorithm comparison tournament</li><li>Runs the one-strong-player table on laptop A</li><li>Behaviour-over-time reports</li></ul><span class="out">delivers: <b>results write-up</b></span></div>
 
   <div class="lane" style="background:var(--b)">Person B<small>Runner &amp; PPO</small></div>
-  <div class="cell" style="--k:var(--b)" data-s="Sprint 1 · Foundations"><ul><li>Shared interfaces (lead)</li><li>Runner: workers, turn routing, per-seat transitions</li><li>Scripted-game tests</li><li>Throughput benchmark</li></ul><span class="out">hands to <b>C</b>: runner to plug DQN into</span></div>
+  <div class="cell" style="--k:var(--b)" data-s="Sprint 1 · Foundations"><ul><li>Shared interfaces (lead)</li><li>Runner: workers, turn routing, per-seat transitions</li><li>Scripted-game tests</li><li>Throughput benchmark</li></ul><span class="out">hands to <b>A</b>: runner to plug DQN into</span></div>
   <div class="cell" style="--k:var(--b)" data-s="Sprint 2 · First real learners"><ul><li>PPO learner (masked)</li><li><code>train.py</code> + configs + logging</li><li>2-player, then 4-player self-play</li></ul><span class="out">hands to <b>A</b>: PPO checkpoints</span></div>
   <div class="cell" style="--k:var(--b)" data-s="Sprint 3 · Comparison &amp; co-training"><ul><li>Several learners at one table</li><li>Equal move budgets per learner</li><li>Runs the balanced table on laptop B</li></ul><span class="out">delivers: <b>co-training runs</b></span></div>
 
   <div class="lane" style="background:var(--c)">Person C<small>DQN, NFSP &amp; Rainbow</small></div>
-  <div class="cell" style="--k:var(--c)" data-s="Sprint 1 · Foundations"><ul><li>Double DQN with masking, straight on the runner (148 inputs)</li><li>Replay buffer with next-state masks</li><li>4-player self-play, 2 seeds</li></ul><span class="out">hands to <b>A</b>: DQN checkpoints for the tournament</span></div>
+  <div class="cell" style="--k:var(--c)" data-s="Sprint 1 · Foundations"><ul><li><b>Moved to Person A.</b> C starts at Sprint 2, building NFSP on A's DQN.</li></ul></div>
   <div class="cell" style="--k:var(--c)" data-s="Sprint 2 · First real learners"><ul><li>NFSP on top of DQN</li><li>Rated against PPO and the bots</li><li>Behaviour profile vs PPO's</li></ul><span class="out">hands to <b>B</b>: DQN + NFSP for mixed tables</span></div>
   <div class="cell" style="--k:var(--c)" data-s="Sprint 3 · Comparison &amp; co-training"><ul><li>DQN + NFSP at mixed tables with PPO, tags on</li><li>Runs one co-training condition, 2 seeds</li><li>Rainbow parts only if time allows</li></ul><span class="out">delivers: <b>all non-PPO agents</b></span></div>
 
@@ -174,15 +174,15 @@ class Learner(Protocol):
 <h3>Who owns which files</h3>
 <div class="card scroll"><table>
   <tr><th>Owner</th><th>Files</th></tr>
-  <tr><td><i class="who" style="background:var(--a)"></i>A</td><td><code>buckshot_env.py</code>, <code>behavior.py</code>, <code>marl/policies/bots.py</code>, <code>marl/evaluate.py</code>, <code>marl/league.py</code></td></tr>
+  <tr><td><i class="who" style="background:var(--a)"></i>A</td><td><code>buckshot_env.py</code>, <code>behavior.py</code>, <code>marl/policies/bots.py</code>, <code>marl/evaluate.py</code>, <code>marl/league.py</code>; in Sprint 1 also <code>marl/learners/dqn.py</code> and <code>marl/replay.py</code> (taken over from C)</td></tr>
   <tr><td><i class="who" style="background:var(--b)"></i>B</td><td><code>marl/types.py</code> (shared, lead), <code>marl/runner.py</code>, <code>marl/buffers.py</code>, <code>marl/policies/nets.py</code>, <code>marl/learners/ppo.py</code>, <code>marl/train.py</code>, <code>configs/</code></td></tr>
-  <tr><td><i class="who" style="background:var(--c)"></i>C</td><td><code>marl/learners/dqn.py</code>, <code>marl/learners/nfsp.py</code>, <code>marl/learners/rainbow.py</code>, <code>marl/replay.py</code> (incl. prioritised)</td></tr>
+  <tr><td><i class="who" style="background:var(--c)"></i>C</td><td><code>marl/learners/nfsp.py</code>, <code>marl/learners/rainbow.py</code>; from Sprint 2 also <code>marl/learners/dqn.py</code> and <code>marl/replay.py</code> (prioritised replay added there), handed over by A</td></tr>
 </table></div>
 <p class="muted">Anyone may read anything. Edits to someone else's file go through a pull request they review.</p>
 
 <!-- ======================================================= SPRINT 1 -->
 <h2>Sprint 1 · Foundations</h2>
-<p><b>Goal:</b> everything needed to train exists and is tested, built side by side. Nobody waits on anybody. C starts later than A and B, so it skips the throwaway loop the first version of this plan had and builds DQN straight onto the runner and <code>train.py</code>, which already exist.</p>
+<p><b>Goal:</b> everything needed to train exists and is tested, built side by side. Nobody waits on anybody. <b>Person A now takes over C's Sprint 1 (DQN)</b>, on top of A's finished Sprint 1 work. It skips the throwaway loop the first version of this plan had and builds DQN straight onto the runner and <code>train.py</code>, which already exist. C starts at Sprint 2.</p>
 <div class="sprint">
   <div class="task"><h4><i class="who" style="background:var(--a)"></i>A · Env &amp; eval</h4>
     <ul>
@@ -202,8 +202,8 @@ class Learner(Protocol):
       <li>Throughput benchmark with random policies.</li>
     </ul>
     <dl><dt>Done when</dt><dd>Scripted-game tests pass. ≥15k moves/s with random policies.</dd>
-    <dt>Unblocks</dt><dd>C moves DQN onto the runner in Sprint 2.</dd></dl></div>
-  <div class="task"><h4><i class="who" style="background:var(--c)"></i>C · DQN, NFSP &amp; Rainbow</h4>
+    <dt>Unblocks</dt><dd>A builds DQN straight onto the runner.</dd></dl></div>
+  <div class="task"><h4><i class="who" style="background:var(--a)"></i>A · DQN <span class="muted" style="font-weight:400;font-size:.85em">(taken over from C)</span></h4>
     <ul>
       <li>Double DQN in <code>marl/learners/dqn.py</code>: Q-network, masked action choice, masked targets, target network. Registered as <code>@register("dqn")</code>, the exact name in <code>TAG_NAMES</code>, so mixed tables tag it automatically.</li>
       <li>Input size from <code>env_dims</code>: 148 since seat identity. Call <code>silence_tag_inputs</code> on the first layer, so tags it never trained on have no effect.</li>
@@ -212,9 +212,9 @@ class Learner(Protocol):
       <li>Short 2-player smoke test, then 4-player self-play: <b>2 seeds, default settings</b>, stop once the vs-random win rate is flat for ~5M moves (cap 30M).</li>
     </ul>
     <dl><dt>Done when</dt><dd>4-player DQN wins ≥ 0.80 vs 3 random players (PPO levels off at ~0.86), and its checkpoints load in <code>python -m marl.evaluate</code>.</dd>
-    <dt>Unblocks</dt><dd>A second algorithm for A's rating table; NFSP builds on it.</dd></dl></div>
+    <dt>Unblocks</dt><dd>A second algorithm for the rating table; C builds NFSP on it in Sprint 2.</dd></dl></div>
 </div>
-<div class="callout"><b>What PPO's runs mean for lane C</b>
+<div class="callout"><b>What PPO's runs mean for the DQN, NFSP and Rainbow work</b>
   <ul style="margin:.3em 0 0;padding-left:1.1em">
     <li><strong>Seeds matter about as much as settings.</strong> In a 14-run PPO sweep the 4 base seeds spread as widely as most single setting changes; only extreme settings were clearly worse. So no big DQN sweep: 2 seeds on defaults, plus one variant only if they disagree or stall.</li>
     <li><strong>Learning levels off around 30M moves.</strong> PPO's 60M run gained nothing after 30M. A 30M run took ~3 h at 9 jobs per laptop (DQN's speed will differ).</li>
@@ -246,7 +246,7 @@ class Learner(Protocol):
     <dt>Until the pool lands</dt><dd>Seat the latest PPO everywhere.</dd></dl></div>
   <div class="task"><h4><i class="who" style="background:var(--c)"></i>C · DQN, NFSP &amp; Rainbow</h4>
     <ul>
-      <li>NFSP on top of DQN: average-policy network, reservoir buffer, mixing parameter η. Registered as <code>"nfsp"</code>; same <code>silence_tag_inputs</code> rule.</li>
+      <li>NFSP on top of A's DQN: average-policy network, reservoir buffer, mixing parameter η. Registered as <code>"nfsp"</code>; same <code>silence_tag_inputs</code> rule.</li>
       <li>NFSP self-play, 2 seeds, same stopping rule as DQN. Switch DQN and NFSP onto A's opponent pool once <code>league.py</code> lands.</li>
       <li>Tournament with <code>marl.evaluate</code>: DQN and NFSP against the best PPO (<code>base-s2</code>, warm-started to 148), the heuristic and random bots.</li>
       <li>Behaviour profile for each from the same report (self-shot curve, weakest and leader targeting, retaliation), side by side with PPO's.</li>
