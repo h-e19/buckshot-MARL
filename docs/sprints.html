@@ -100,7 +100,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
   <div class="hd">Sprint 3<span>Comparison &amp; co-training</span></div>
 
   <div class="lane" style="background:var(--a)">Person A<small>Env &amp; evaluation</small></div>
-  <div class="cell" style="--k:var(--a)" data-s="Sprint 1 · Foundations"><ul><li>Recent-events block (obs 65 → 109)</li><li>Real shell loads</li><li>Random + heuristic bots</li><li>Tournament + openskill ratings</li><li><b>Now, from C:</b> Double DQN on the runner (148 inputs), replay buffer, 4-player self-play on 2 seeds</li></ul><span class="out">hands to <b>all</b>: final obs size, bots, eval · to <b>C</b>: DQN to build NFSP on</span></div>
+  <div class="cell" style="--k:var(--a)" data-s="Sprint 1 · Foundations"><ul><li>Recent-events block (obs 65 → 109)</li><li>Real shell loads</li><li>Random + heuristic bots</li><li>Tournament + openskill ratings</li><li><b>Now, from C:</b> Double DQN on the runner (148 inputs), replay buffer; a 9-run tuning screen, then seeds 1 and 2</li></ul><span class="out">hands to <b>all</b>: final obs size, bots, eval · to <b>C</b>: DQN to build NFSP on</span></div>
   <div class="cell" style="--k:var(--a)" data-s="Sprint 2 · First real learners"><ul><li>League: checkpoint pool + seating sampler</li><li>Scheduled eval during training</li><li>Behaviour metrics in the training logs</li></ul><span class="out">hands to <b>B, C</b>: opponent pool</span></div>
   <div class="cell" style="--k:var(--a)" data-s="Sprint 3 · Comparison &amp; co-training"><ul><li>Algorithm comparison tournament</li><li>Runs the one-strong-player table on laptop A</li><li>Behaviour-over-time reports</li></ul><span class="out">delivers: <b>results write-up</b></span></div>
 
@@ -209,18 +209,37 @@ class Learner(Protocol):
       <li>Input size from <code>env_dims</code>: 148 since seat identity. Call <code>silence_tag_inputs</code> on the first layer, so tags it never trained on have no effect.</li>
       <li>Replay buffer storing next-state masks (<code>marl/replay.py</code>).</li>
       <li>Plug into <code>make_agent()</code> in <code>train.py</code>: same configs, logging, checkpoints and vs-random eval as PPO.</li>
-      <li>Short 2-player smoke test, then 4-player self-play: <b>2 seeds, default settings</b>, stop once the vs-random win rate is flat for ~5M moves (cap 30M).</li>
+      <li>Short 2-player smoke test, then 4-player self-play in two steps (details below the cards):
+        <b>1.</b> a tuning screen: 9 runs on seed 1, ~5M moves each, one batch on one laptop;
+        <b>2.</b> the chosen settings on <b>seeds 1 and 2</b>, stopped once the vs-random win rate is flat for ~5M moves (cap 30M).</li>
+      <li>Seed everything from <code>run.seed</code>, including the ε-greedy coin flips, so a seed fixes the whole run.</li>
     </ul>
     <dl><dt>Done when</dt><dd>4-player DQN wins ≥ 0.80 vs 3 random players (PPO levels off at ~0.86), and its checkpoints load in <code>python -m marl.evaluate</code>.</dd>
     <dt>Unblocks</dt><dd>A second algorithm for the rating table; C builds NFSP on it in Sprint 2.</dd></dl></div>
 </div>
 <div class="callout"><b>What PPO's runs mean for the DQN, NFSP and Rainbow work</b>
   <ul style="margin:.3em 0 0;padding-left:1.1em">
-    <li><strong>Seeds matter about as much as settings.</strong> In a 14-run PPO sweep the 4 base seeds spread as widely as most single setting changes; only extreme settings were clearly worse. So no big DQN sweep: 2 seeds on defaults, plus one variant only if they disagree or stall.</li>
+    <li><strong>For PPO, seeds mattered about as much as settings.</strong> In a 14-run sweep the 4 base seeds spread as widely as most single setting changes; only extreme settings were clearly worse. PPO keeps its default settings and goes forward with <code>base-s1</code> and <code>base-s2</code>. DQN has no such evidence and is usually more sensitive to its settings, so it gets a short screen first (below), not a full sweep.</li>
+    <li><strong>Short runs catch bad settings.</strong> Ranking PPO's runs by win rate at 2–5M moves and again at 20–30M gives a rank correlation of 0.77, and the 4 worst early were exactly the 4 worst at the end. Early results can't order the good settings among themselves, though.</li>
     <li><strong>Learning levels off around 30M moves.</strong> PPO's 60M run gained nothing after 30M. A 30M run took ~3 h at 9 jobs per laptop (DQN's speed will differ).</li>
     <li><strong>The bar is concrete:</strong> PPO wins ~0.86 vs 3 random players, and in a 4,000-game <code>evaluate.py</code> tournament every PPO run finished ahead of the heuristic bot on average (mean place 2.32–2.55 against its 2.73; it won 0.10 of games).</li>
     <li><strong>Compare behaviour too, not just ratings:</strong> PPO shoots itself only when the shell is surely blank (92%), leans slightly towards the weakest opponent (~1.2–1.3×) and barely retaliates (~1.0). Does DQN play differently?</li>
   </ul>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">DQN tuning: screen first, then two seeds</h3>
+  <p><b>Step 1 · Screen.</b> 9 runs, all on seed 1, about 5M moves each. That's one batch of 9 on one laptop, around 1 hour if DQN runs as fast as PPO. The default, plus one change at a time to the 4 settings DQN is most sensitive to. The defaults are common DQN starting points to tune, not tested answers.</p>
+  <div class="scroll"><table>
+    <tr><th>Setting</th><th>Default</th><th>Also try</th><th>Why it matters</th></tr>
+    <tr><td>Learning rate</td><td>1e-4</td><td>3e-5, 3e-4</td><td>DQN diverges more easily than PPO</td></tr>
+    <tr><td>Exploration: how fast ε falls from 1.0 to 0.05</td><td>over the first 1M moves</td><td>0.25M, 3M</td><td>Too fast locks in early habits; too slow wastes the budget</td></tr>
+    <tr><td>Target network refresh</td><td>every 2,000 learning steps</td><td>500, 8,000</td><td>Stable targets against up-to-date ones</td></tr>
+    <tr><td>Replay buffer</td><td>200k moves</td><td>50k, 1M</td><td>In self-play, old memories come from a weaker past self. The setting most specific to our setup</td></tr>
+  </table></div>
+  <p>Kept fixed: network [256, 256] (size barely mattered for PPO), γ 0.99 (0.995 was worse for PPO), batch 256, Double DQN on.</p>
+  <p><b>Deciding.</b> Judge only after ε has finished falling. Drop anything clearly below the default at 5M. Adopt a change only if it beats the default by more than ~1 point averaged over several evaluation checks (PPO's seed-to-seed spread); otherwise keep the defaults. Combine two changes only if each clearly wins on its own.</p>
+  <p><b>Step 2 · Real runs.</b> The chosen settings on <b>seeds 1 and 2</b>, matching PPO's <code>base-s1</code> and <code>base-s2</code>. Same seed means the same sequence of shell loads, item deals and seatings, so DQN against PPO compares algorithms, not luck. Run to 30M moves or until flat (about 3 h, as PPO took).</p>
+  <p class="muted" style="margin-bottom:0">NFSP is built on DQN: it inherits DQN's chosen settings and screens only its own (η, reservoir size), after DQN's screen is done.</p>
 </div>
 <div class="callout"><b>Sprint 1 demo</b>Heuristic beats random in a tournament with ratings. Runner tests pass and throughput is measured. DQN beats random. Merge all three lanes into <code>main</code>.</div>
 
@@ -247,8 +266,8 @@ class Learner(Protocol):
   <div class="task"><h4><i class="who" style="background:var(--c)"></i>C · DQN, NFSP &amp; Rainbow</h4>
     <ul>
       <li>NFSP on top of A's DQN: average-policy network, reservoir buffer, mixing parameter η. Registered as <code>"nfsp"</code>; same <code>silence_tag_inputs</code> rule.</li>
-      <li>NFSP self-play, 2 seeds, same stopping rule as DQN. Switch DQN and NFSP onto A's opponent pool once <code>league.py</code> lands.</li>
-      <li>Tournament with <code>marl.evaluate</code>: DQN and NFSP against the best PPO (<code>base-s2</code>, warm-started to 148), the heuristic and random bots.</li>
+      <li>NFSP uses DQN's chosen settings. Screen only its own (η, reservoir size) the same way, then self-play on seeds 1 and 2 with the same stopping rule. Switch DQN and NFSP onto A's opponent pool (<code>league.py</code>, now in <code>main</code>).</li>
+      <li>Tournament with <code>marl.evaluate</code>: DQN and NFSP against PPO <code>base-s1</code> and <code>base-s2</code> (warm-started to 148), the heuristic and random bots.</li>
       <li>Behaviour profile for each from the same report (self-shot curve, weakest and leader targeting, retaliation), side by side with PPO's.</li>
     </ul>
     <dl><dt>Done when</dt><dd>DQN and NFSP both finish ahead of the heuristic bot on mean place in A's tournament, with their behaviour profiles written up.</dd></dl></div>
