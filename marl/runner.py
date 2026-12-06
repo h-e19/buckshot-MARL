@@ -13,6 +13,8 @@ Seating
     policies=[p]               self-play: p sits in every seat
     policies=[a, b, c, d]      one per seat, reshuffled every game (if shuffle)
     The same object may appear more than once (e.g. [ppo, ppo, rnd, rnd]).
+    seater=league.seat         called with the seats at every new game, returns
+                               {seat: policy}; `policies` is then ignored
 
 Assumption about the env: rewards arrive only when a seat's game ends (rank
 reward), and last() returns that total. tests/test_runner.py checks it.
@@ -44,10 +46,11 @@ class _Pending:
 
 class Runner:
     def __init__(self, policies, n_games=64, n_players=4, shuffle=True, explore=True,
-                 seed=0, max_steps=500, log_events=False):
-        if len(policies) not in (1, n_players):
+                 seed=0, max_steps=500, log_events=False, seater=None):
+        if seater is None and len(policies) not in (1, n_players):
             raise ValueError(f"give 1 policy (self-play) or {n_players} (one per seat), got {len(policies)}")
         self.policies = list(policies)
+        self.seater = seater
         self.n_players = n_players
         self.shuffle = shuffle
         self.explore = explore
@@ -106,10 +109,13 @@ class Runner:
         self.game_ids[g] = self.next_game_id
         self.next_game_id += 1
         seats = env.possible_agents
-        pols = self.policies * len(seats) if len(self.policies) == 1 else list(self.policies)
-        if self.shuffle:
-            pols = [pols[i] for i in self.rng.permutation(len(pols))]
-        self.seating[g] = dict(zip(seats, pols))
+        if self.seater is not None:
+            self.seating[g] = dict(self.seater(seats))
+        else:
+            pols = self.policies * len(seats) if len(self.policies) == 1 else list(self.policies)
+            if self.shuffle:
+                pols = [pols[i] for i in self.rng.permutation(len(pols))]
+            self.seating[g] = dict(zip(seats, pols))
         self.pending[g] = {}
         self.cut[g] = False
         self._advance(g)
