@@ -233,5 +233,37 @@ def test_recent_events_reset_when_turn_ends():
     assert seats[0][B.SHOT_SELF] == 1 and seats[0][B.SHOT_ME] == 1 and list(spent) == [0, 2]
 
 
+
+def test_retaliation_and_grudge_by_hand():
+    def shot(t, actor, target, hp):
+        return {"type": "action", "t": t, "actor": actor, "kind": "shoot", "target": target,
+                "item": None, "victim": None, "hp": hp, "leaders": [], "p_live": 0.5}
+    hp = {s: 3 for s in ("p0", "p1", "p2", "p3")}
+    game = [{"type": "start", "first": "p1"},
+            shot(1, "p1", "p0", hp),   # p1 shoots p0
+            shot(2, "p2", "p0", hp),   # p2 shoots p0: p0 has two shooters to answer
+            shot(3, "p3", "p1", hp),
+            shot(4, "p0", "p0", hp),   # p0's turn: a self-shot doesn't use up the answer
+            shot(5, "p0", "p3", hp)]   # ... its first shot at an opponent misses both shooters
+    s = behavior.summarize([game])
+    # only p0 gets to answer (p1 never acts again): 0 hits where chance was 2/3
+    assert s["retaliation_shots"] == 1 and s["retaliation_ratio"] == 0.0
+    # p0 had been shot by p1 and p2 once each, p3 never: hitting p3 misses the grudge (2/3 chance)
+    assert s["grudge_shots"] == 1 and s["grudge_ratio"] == 0.0
+
+
+def test_retaliation_ratio_finds_a_vengeful_policy():
+    """A policy reading 'shot me' from the recent-events block shows up above chance."""
+    def vengeful(obs, mask, rng):
+        block = obs[-B.RECENT_OBS:-2].reshape(B.SEATS - 1, B.RECENT_PER_SEAT)
+        back = [off for off in range(1, B.SEATS) if block[off - 1][B.SHOT_ME] and mask[off]]
+        return back[0] if back else behavior.random_policy(obs, mask, rng)
+
+    for policies, lo, hi in (({"random": behavior.random_policy}, 0.85, 1.15),
+                             ({"vengeful": vengeful}, 1.5, 9.0)):
+        s = behavior.summarize(*behavior.run_games(policies, 300, n_players=4, seed=0))
+        assert lo < s["retaliation_ratio"] < hi, s["retaliation_ratio"]
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))

@@ -605,6 +605,8 @@ for iteration in range(N):
   <tr><td>Shoot-self rate by chance the chamber is live</td><td>Does it read the odds? A good agent shoots itself at low odds and others at high odds.</td></tr>
   <tr><td>Leader-targeting ratio</td><td>&gt;1 = picks on the HP leader more than chance: the ganging-up signal.</td></tr>
   <tr><td>Weakest-targeting ratio</td><td>&gt;1 = finishes off the weakest player first.</td></tr>
+  <tr><td>Retaliation ratio</td><td>&gt;1 = after being shot at, the next shot goes back at a shooter more than chance. Rising during training means the agents use the recent-events block.</td></tr>
+  <tr><td>Grudge ratio</td><td>&gt;1 = shoots whoever has shot at it most this game more than chance: memory of who attacked whom.</td></tr>
   <tr><td>Who-targets-whom (shots, jams, steals)</td><td>Grudges, alliances, which agent type gets bullied.</td></tr>
   <tr><td>Item use per 100 moves</td><td>Play style differences between agent types.</td></tr>
   <tr><td>First-mover win rate</td><td>Seat advantage, to correct for.</td></tr>
