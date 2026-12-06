@@ -1,0 +1,49 @@
+{
+  "run": {
+    "algo": "ppo",
+    "laptop": "lap1",
+    "seed": 2,
+    "total_moves": 10000000,
+    "threads": 1,
+    "store": "runs",
+    "checkpoint_every": 1000000,
+    "eval_every": 500000,
+    "eval_games": 400,
+    "wandb": false,
+    "wandb_project": "buckshot-marl",
+    "name": "lap1-ppo-v3-s2",
+    "init_from": "C:/Users/hamza/Documents/buckshot-MARL/.claude/worktrees/seat-identity/runs/lap1-night-base-s2-v3/ckpt/ppo-self-40000003"
+  },
+  "env": {
+    "n_players": 4,
+    "n_games": 64,
+    "max_steps": 500
+  },
+  "league": {
+    "latest": 0.5,
+    "past": 0.4,
+    "bot": 0.1,
+    "bots": [
+      "heuristic"
+    ],
+    "snapshot_every": 250000,
+    "max_snapshots": 20,
+    "checkpoints": []
+  },
+  "ppo": {
+    "hidden": [
+      256,
+      256
+    ],
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "epochs": 4,
+    "minibatch": 1024,
+    "rollout": 8192,
+    "vf_coef": 0.5,
+    "ent_coef": 0.01,
+    "max_grad_norm": 0.5
+  }
+}
