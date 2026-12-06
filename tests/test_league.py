@@ -91,3 +91,4 @@ def test_from_config():
                                  "max_snapshots": 5}, [ppo])
     assert league.shares == {"latest": 0.5, "past": 0.4, "bot": 0.1}
     assert [b.algo for b in league.bots] == ["heuristic", "random"] and league.max_snapshots == 5
+    assert [b.algo for b in League.from_config({"bots": ["tit_for_tat"]}, [ppo]).bots] == ["tit_for_tat"]
