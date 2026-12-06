@@ -204,10 +204,10 @@ class Learner(Protocol):
     <dl><dt>Done when</dt><dd>Scripted-game tests pass. ≥15k moves/s with random policies.</dd>
     <dt>Unblocks</dt><dd>A builds DQN straight onto the runner.</dd></dl></div>
   <div class="task"><h4><i class="who" style="background:var(--a)"></i>A · DQN <span class="muted" style="font-weight:400;font-size:.85em">(built; A runs it)</span></h4>
-    <p style="margin:.2em 0 .4em"><b>Built and tested:</b> <code>marl/learners/dqn.py</code>, <code>marl/replay.py</code>, <code>configs/selfplay_dqn.toml</code>, <code>configs/dqn_screen.toml</code>. Smoke runs, seed 1: 2-player 0.90 vs random after 300k moves; 4-player 0.815 after 2M (PPO <code>base-s1</code>/<code>base-s2</code> were at 0.78/0.80 then), still rising. Same speed per move as PPO. <b>A's part:</b> run the screen, pick settings, run seeds 1 and 2:</p>
-    <pre style="margin:.2em 0 .5em;white-space:pre-wrap">python -m marl.sweep configs/dqn_screen.toml
-python -m marl.train configs/selfplay_dqn.toml --set run.seed=1 run.name="dqn-s1" dqn.lr=...
-python -m marl.train configs/selfplay_dqn.toml --set run.seed=2 run.name="dqn-s2" dqn.lr=...</pre>
+    <p style="margin:.2em 0 .4em"><b>Built and tested:</b> <code>marl/learners/dqn.py</code>, <code>marl/replay.py</code>, <code>configs/selfplay_dqn.toml</code>, <code>configs/dqn_screen.toml</code>. Smoke runs, seed 1: 2-player 0.90 vs random after 300k moves; 4-player 0.815 after 2M (PPO <code>base-s1</code>/<code>base-s2</code> were at 0.78/0.80 then), still rising. Same speed per move as PPO. <b>A's part:</b> run the screen, pick settings, run seeds 1 and 2. <b>Screen done: the defaults stay</b> (results below the cards), so the real runs need no <code>dqn.*</code> overrides:</p>
+    <pre style="margin:.2em 0 .5em;white-space:pre-wrap">python -m marl.sweep configs/dqn_screen.toml      # done
+python -m marl.train configs/selfplay_dqn.toml --set run.seed=1 run.name="dqn-s1"
+python -m marl.train configs/selfplay_dqn.toml --set run.seed=2 run.name="dqn-s2"</pre>
     <ul>
       <li>Double DQN in <code>marl/learners/dqn.py</code>: Q-network, masked action choice, masked targets, target network. Registered as <code>@register("dqn")</code>, the exact name in <code>TAG_NAMES</code>, so mixed tables tag it automatically.</li>
       <li>Input size from <code>env_dims</code>: 148 since seat identity. Call <code>silence_tag_inputs</code> on the first layer, so tags it never trained on have no effect.</li>
@@ -242,6 +242,20 @@ python -m marl.train configs/selfplay_dqn.toml --set run.seed=2 run.name="dqn-s2
   </table></div>
   <p>Kept fixed: network [256, 256] (size barely mattered for PPO), γ 0.99 (0.995 was worse for PPO), batch 256, Double DQN on.</p>
   <p><b>Deciding.</b> Judge only after ε has finished falling. Drop anything clearly below the default at 5M. Adopt a change only if it beats the default by more than ~1 point averaged over several evaluation checks (PPO's seed-to-seed spread); otherwise keep the defaults. Combine two changes only if each clearly wins on its own.</p>
+  <p><b>Screen results</b> (laptop 1, seed 1, 5M moves each; all 9 ran at once and took 1.6–1.7 h, about 800 moves/s per run). Win rate vs 3 random players; "settled" averages the last 6 checks (3.75–5M moves), after ε finished falling everywhere.</p>
+  <div class="scroll"><table>
+    <tr><th>Run</th><th>Settled</th><th>vs default</th><th>at 1M</th><th>at 2.5M</th><th>First ≥ 0.75</th></tr>
+    <tr><td>buffer 1M</td><td>0.838</td><td>+0.2</td><td>0.71</td><td>0.81</td><td>1.25M</td></tr>
+    <tr><td><b>default</b></td><td><b>0.835</b></td><td>0</td><td>0.75</td><td>0.85</td><td>1.0M</td></tr>
+    <tr><td>target every 500</td><td>0.835</td><td>0.0</td><td>0.78</td><td>0.83</td><td>0.5M</td></tr>
+    <tr><td>buffer 50k</td><td>0.833</td><td>−0.3</td><td>0.78</td><td>0.79</td><td>1.0M</td></tr>
+    <tr><td>ε over 0.25M</td><td>0.831</td><td>−0.4</td><td>0.70</td><td>0.85</td><td>1.25M</td></tr>
+    <tr><td>ε over 3M</td><td>0.830</td><td>−0.5</td><td>0.72</td><td>0.80</td><td>1.25M</td></tr>
+    <tr><td>lr 3e-4</td><td>0.820</td><td>−1.5</td><td>0.76</td><td>0.83</td><td>1.0M</td></tr>
+    <tr><td>lr 3e-5</td><td>0.809</td><td>−2.6</td><td>0.72</td><td>0.78</td><td>0.75M</td></tr>
+    <tr><td>target every 8,000</td><td>0.803</td><td>−3.2</td><td>0.51</td><td>0.72</td><td>2.75M</td></tr>
+  </table></div>
+  <p><b>Decision: keep the defaults.</b> No change beats the default by the ~1 point bar. Target refresh every 500 learns fastest (0.75 by 0.5M) but settles at the same level; it looked +1.6 ahead at 4.5M and dropped back by 5M, which is the noise the "several checks" rule is there for. Clearly worse, so dropped: target every 8,000 (slow start, lowest at 5M) and lr 3e-5. The rest sit within a point of the default, inside PPO's seed spread. Already at 0.835, DQN meets its Sprint 1 bar (≥ 0.80) on seed 1. NFSP inherits these defaults.</p>
   <p><b>Ignore the move-0 number.</b> An untrained DQN plays almost the same move every turn, so its first win rate is luck of the initial weights: 0.66 if that move is "shoot an opponent", 0.03–0.07 if it is "shoot yourself". Seed 1 happens to start at 0.64, then dips while ε is high (0.49 at 250k) before climbing. Compare runs from 1M moves on.</p>
   <p><b>Step 2 · Real runs.</b> The chosen settings on <b>seeds 1 and 2</b>, matching PPO's <code>base-s1</code> and <code>base-s2</code>. Same seed means the same sequence of shell loads, item deals and seatings, so DQN against PPO compares algorithms, not luck. Run to 30M moves or until flat (about 3 h, as PPO took).</p>
   <p class="muted" style="margin-bottom:0">NFSP is built on DQN: it inherits DQN's chosen settings and screens only its own (η, reservoir size), after DQN's screen is done.</p>
