@@ -66,7 +66,7 @@ MEMORY_PER_SEAT = 4
 MEMORY_OBS = (SEATS - 1) * MEMORY_PER_SEAT
 # Who sits in a seat. Append new types in a spare slot so the observation size
 # stays the same; renaming or reordering breaks every checkpoint.
-TAG_NAMES = ["ppo", "dqn", "nfsp", "rainbow", "random", "heuristic", "spare1", "spare2"]
+TAG_NAMES = ["ppo", "dqn", "nfsp", "rainbow", "random", "heuristic", "tit_for_tat", "spare2"]
 TAG_PER_SEAT = len(TAG_NAMES) + 1  # + frozen bit
 TAG_OBS = (SEATS - 1) * TAG_PER_SEAT
 BASE_OBS = SEATS * PER_PLAYER_OBS + 5 + MAX_SHELLS  # 65: the table as it is now
