@@ -94,7 +94,8 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
   <div class="done"><b>Done · on branch a/s2-seat-identity</b>Game memory and seat tags in the observation (109 → 148 numbers)</div>
   <div class="done"><b>Done</b>Runner tags mixed tables automatically; tags off in self-play</div>
   <div class="done"><b>Done</b>Warm start for old checkpoints, plus <code>run.init_from</code> to keep training them</div>
-  <div class="todo"><b>To build</b>Seat sampler and several learners in one training loop (mixed tables)</div>
+  <div class="done"><b>Done · PR #6</b>League: opponent pool and seat sampler (<code>league.py</code>); its tables are tagged</div>
+  <div class="todo"><b>To build</b>Several learners in one training loop (mixed tables of PPO, DQN, NFSP)</div>
   <div class="todo"><b>To build</b>Bots with distinct styles, and DQN (lane C)</div>
 </div>
 
@@ -256,24 +257,24 @@ python -m marl.train configs/selfplay_ppo.toml --set run.init_from="runs/lap1-ni
 <!-- ============================================================ -->
 <div class="kicker">Part 7 · Medium</div>
 <h2 id="dqn"><span class="n">7</span>Doing it with DQN, on few seeds</h2>
-<p class="intro">Start DQN on 148 inputs directly, and spend the time saved on mixed tables instead of a big sweep.</p>
+<p class="intro">Start DQN on 148 inputs directly, tune it with a short screen instead of a big sweep, and spend the time saved on mixed tables.</p>
 
 <h3>148 inputs, from scratch</h3>
 <p><b>Start DQN on the new observation.</b> Warm starting is only a way to avoid throwing away trained networks; DQN has none yet, so there's nothing to carry over. Training it on 109 first would produce checkpoints you'd immediately have to convert. Memory is useful from the first game, and the tags stay switched off until DQN sits at a mixed table, so self-play pre-training works exactly as it did for PPO.</p>
 
-<h3>Don't repeat last night's sweep</h3>
-<p>The PPO sweep answered a question you don't need to ask again: <b>within sensible settings, the seed matters about as much as the setting.</b> Four base seeds spread about 1 point (0.850–0.859); most single changes landed inside that spread. Only the extremes were clearly worse, and learning levelled off around 30M moves. Apply that to DQN:</p>
+<h3>A screen, not a sweep</h3>
+<p>The PPO sweep showed that <b>for PPO, within sensible settings, the seed matters about as much as the setting.</b> Four base seeds spread about 1 point (0.850–0.859); most single changes landed inside that spread. So PPO keeps its defaults. DQN has no such evidence and is usually more sensitive to its settings, so it gets tuned, cheaply: PPO's logs show that <b>a run's win rate at 2–5M moves predicts its final rank well</b> (rank correlation 0.77; the 4 worst early were the 4 worst at the end).</p>
 <div class="tablewrap"><table>
-  <tr><th>Run</th><th>Moves</th><th>Why</th></tr>
-  <tr><td><code>dqn-s0</code>, <code>dqn-s1</code></td><td class="num">≤30M</td><td>Default settings, two seeds. Two is the minimum to tell a real effect from a lucky seed.</td></tr>
-  <tr><td><code>dqn-alt</code> (optional)</td><td class="num">≤30M</td><td>One change to the setting DQN is most sensitive to (how fast exploration shrinks, or the learning rate). Run it only if the two defaults disagree or stall early.</td></tr>
+  <tr><th>Step</th><th>Runs</th><th>Moves</th><th>Why</th></tr>
+  <tr><td>1 · Screen</td><td>9 runs on seed 1: the default, plus one change at a time to the learning rate, how fast exploration falls, how often the target network refreshes, and the replay buffer size</td><td class="num">~5M each</td><td>Catches bad settings at a sixth of the cost. One batch on one laptop.</td></tr>
+  <tr><td>2 · Real runs</td><td><code>dqn-s1</code>, <code>dqn-s2</code> with the chosen settings</td><td class="num">≤30M</td><td>Seeds 1 and 2 match PPO's <code>base-s1</code> and <code>base-s2</code>: the same sequence of deals, so the comparison is about the algorithm.</td></tr>
 </table></div>
-<p>Stop a run once its win rate against random has been flat for about 5M moves; PPO showed the last half of a long run adds nothing. With 9 jobs at a time on one laptop, all three fit in one batch.</p>
+<p>Adopt a changed setting only if it beats the default by more than PPO's seed spread (~1 point). Stop a real run once its win rate against random has been flat for about 5M moves; PPO showed the last half of a long run adds nothing. The full screen table is in <a href="sprints.html">the sprint plan</a>.</p>
 
 <h3>Then the experiment that matters</h3>
 <ol>
   <li><b>PPO side:</b> warm-start two finished seeds (<code>base-s1</code>, <code>base-s2</code>). No retraining needed.</li>
-  <li><b>Build mixed tables:</b> a seat sampler in the Runner and several learners in <code>train.py</code>, with 10–20% of seats frozen snapshots.</li>
+  <li><b>Build mixed tables:</b> the opponent pool and seat sampler are in <code>main</code> (<code>league.py</code>), and any table seating more than one policy gets tagged. What's left is several learners at one table in <code>train.py</code>, with 10–20% of seats frozen snapshots.</li>
   <li><b>Sanity test with bots:</b> one learner against tagged bots with distinct styles (one never shoots itself, one always hunts the HP leader). If it doesn't learn to treat them differently, tags aren't being used, and co-training won't show anything either.</li>
   <li><b>Co-train:</b> 2 PPO + 2 DQN learners at one table, 2 seeds. Watch who-targets-whom by tag over time.</li>
 </ol>
@@ -291,6 +292,7 @@ python -m marl.train configs/selfplay_ppo.toml --set run.init_from="runs/lap1-ni
   <tr><td>Memory counters</td><td>shot me, damage, stole, jammed · + more (e.g. healed while I watched)</td><td>Those four. Add more later only with a reason; each one changes the size</td></tr>
   <tr><td>DQN start</td><td>148 from scratch · 109 then convert</td><td>148 from scratch</td></tr>
   <tr><td>Seeds per condition</td><td>2 · 3+</td><td>2 now, a third only for surprising results</td></tr>
+  <tr><td>DQN settings</td><td>Defaults untested · full sweep · short screen</td><td>9-run screen at ~5M moves, then seeds 1 and 2 (matching PPO <code>base-s1</code>, <code>base-s2</code>)</td></tr>
   <tr><td>Move budget per run</td><td>30M cap · until flat</td><td>Until flat for ~5M, capped at 30M</td></tr>
 </table></div>
 <div class="callout warn"><b>Agree with the team before merging</b>This changes the shared observation (lane A's contract), and every existing checkpoint now needs the warm start to load. Lane C should build DQN against 148 inputs from the start.</div>
