@@ -1,0 +1,33 @@
+# NFSP tuning screen: 5 short runs on seed 1, one change at a time from the defaults.
+#   python -m marl.sweep configs/nfsp_screen.toml
+# Judge after the reservoir is warm and evaluation has stabilised (about 5M moves). Adopt a
+# change only if its vs-random win rate beats nfsp-default by more than ~1 point averaged over
+# the last few evaluations. Then run the chosen settings on seeds 1 and 2:
+#   python -m marl.train configs/selfplay_nfsp.toml --set run.seed=1 run.name="nfsp-s1" nfsp.eta=...
+# Memory: ~200 MB per job at reservoir 1M, plus the DQN buffer; ~1.2 GB for all 5.
+
+[sweep]
+base = "configs/selfplay_nfsp.toml"
+parallel = 5
+prefix = "lap1-nfsp-screen"
+set = ["run.threads=1", "run.seed=1", "run.total_moves=5_000_000",
+       "run.eval_every=250_000", "run.eval_games=400", "run.checkpoint_every=1_000_000"]
+
+[[job]]
+name = "default"
+
+[[job]]
+name = "eta-0.05"
+set = ["nfsp.eta=0.05"]
+
+[[job]]
+name = "eta-0.2"
+set = ["nfsp.eta=0.2"]
+
+[[job]]
+name = "reservoir-300k"
+set = ["nfsp.reservoir=300_000"]
+
+[[job]]
+name = "reservoir-3m"
+set = ["nfsp.reservoir=3_000_000"]
