@@ -8,7 +8,7 @@ one, the learning policy owns every seat. Logs to stdout and
 <store>/<run>/log.jsonl, and to W&B when run.wandb = true. Checkpoints go to
 <store>/<run>/ckpt/ in the shared format (marl/checkpoint.py).
 
-Lane C plugs in by adding its algo to make_agent().
+New algos plug in through make_agent() (ppo, dqn so far).
 """
 import argparse
 import json
@@ -28,12 +28,17 @@ from marl.runner import Runner
 from marl.types import env_dims
 
 
-def make_agent(algo, name, obs_dim, n_actions, cfg):
-    """Returns (policy, learner) for an algorithm name."""
+def make_agent(algo, name, obs_dim, n_actions, cfg, seed=0):
+    """Returns (policy, learner) for an algorithm name. `seed` seeds the algo's own coin flips."""
     if algo == "ppo":
         from marl.learners.ppo import PPOLearner, PPOPolicy
         pol = PPOPolicy(name, obs_dim, n_actions, hidden=cfg.get("hidden", [256, 256]))
         return pol, PPOLearner(pol, **cfg)
+    if algo == "dqn":
+        from marl.learners.dqn import DQNLearner, DQNPolicy
+        pol = DQNPolicy(name, obs_dim, n_actions, hidden=cfg.get("hidden", [256, 256]),
+                        frozen_epsilon=cfg.get("eps_end", 0.05), seed=seed)
+        return pol, DQNLearner(pol, **{**cfg, "seed": seed})
     raise ValueError(f"unknown algo {algo!r}")
 
 
@@ -57,10 +62,17 @@ def evaluate_vs_random(policy, n_games, n_players, seed):
 
 
 def parse_value(v):
+    """--set values: JSON (numbers, lists, quoted strings), numbers with _ separators, else plain text."""
     try:
         return json.loads(v)
     except json.JSONDecodeError:
-        return v
+        pass
+    for kind in (int, float):
+        try:
+            return kind(v)  # accepts 60_000_000 like the TOML files do
+        except ValueError:
+            pass
+    return v
 
 
 def load_config(path, overrides):
@@ -92,7 +104,7 @@ def main(argv=None):
         json.dump(cfg, f, indent=2)
 
     obs_dim, n_actions = env_dims(B.BuckshotMPEnv(n_players=envc["n_players"]))
-    policy, learner = make_agent(algo, f"{algo}-self", obs_dim, n_actions, algo_cfg)
+    policy, learner = make_agent(algo, f"{algo}-self", obs_dim, n_actions, algo_cfg, seed=run["seed"])
     if run.get("init_from"):  # continue from a checkpoint, e.g. one upgraded by marl.warmstart
         from marl.checkpoint import load_checkpoint
         src = load_checkpoint(run["init_from"], obs_dim, n_actions)
@@ -160,6 +172,7 @@ def main(argv=None):
     log(evaluate_vs_random(policy, run["eval_games"], envc["n_players"], seed=99_999))
     checkpoint()
     log_f.close()
+    open(os.path.join(out_dir, "DONE"), "w").close()  # lets the sweep skip finished runs
     if wb:
         wb.finish()
 

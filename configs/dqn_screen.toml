@@ -1,0 +1,49 @@
+# DQN tuning screen: 9 short runs on seed 1, one change at a time from the defaults.
+#   python -m marl.sweep configs/dqn_screen.toml
+# Judge after epsilon has finished falling (1M moves; 3M for eps-3m). Adopt a change only if
+# its vs-random win rate beats dqn-default by more than ~1 point averaged over the last few
+# evaluations (PPO's seed-to-seed spread). Then run the chosen settings on seeds 1 and 2:
+#   python -m marl.train configs/selfplay_dqn.toml --set run.seed=1 run.name="dqn-s1" dqn.lr=...
+# Memory: ~80 MB per job at buffer 200k, ~400 MB for buffer-1m; ~1.4 GB for all 9.
+
+[sweep]
+base = "configs/selfplay_dqn.toml"
+parallel = 9
+prefix = "lap1-dqn-screen"
+set = ["run.threads=1", "run.seed=1", "run.total_moves=5_000_000",
+       "run.eval_every=250_000", "run.eval_games=400", "run.checkpoint_every=1_000_000"]
+
+[[job]]
+name = "default"
+
+[[job]]
+name = "lr-3e-5"
+set = ["dqn.lr=3e-5"]
+
+[[job]]
+name = "lr-3e-4"
+set = ["dqn.lr=3e-4"]
+
+[[job]]
+name = "eps-250k"
+set = ["dqn.eps_moves=250_000"]
+
+[[job]]
+name = "eps-3m"
+set = ["dqn.eps_moves=3_000_000"]
+
+[[job]]
+name = "target-500"
+set = ["dqn.target_every=500"]
+
+[[job]]
+name = "target-8000"
+set = ["dqn.target_every=8_000"]
+
+[[job]]
+name = "buffer-50k"
+set = ["dqn.buffer=50_000"]
+
+[[job]]
+name = "buffer-1m"
+set = ["dqn.buffer=1_000_000"]
