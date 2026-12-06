@@ -127,7 +127,8 @@ class PPOLearner:
             v_next = net.value(d["next_obs"]).numpy()
         adv = gae(d["rew"], v, v_next, d["term"], d["end"], c["gamma"], c["gae_lambda"])
         ret = torch.as_tensor(adv + v)
-        adv = torch.as_tensor(adv)
+        # normalise over the whole batch: a leftover minibatch of one row has no std (NaN)
+        adv = torch.as_tensor((adv - adv.mean()) / (adv.std() + 1e-8))
 
         n = len(adv)
         stats = defaultdict(list)
@@ -138,8 +139,7 @@ class PPOLearner:
                 logp = dist.log_prob(d["act"][idx])
                 ratio = (logp - d["logp"][idx]).exp()
                 a = adv[idx]
-                a = (a - a.mean()) / (a.std() + 1e-8)
-                pg = -torch.min(ratio * a, ratio.clamp(1 - c["clip"], 1 + c["clip"]) * a).mean()
+                pg =-torch.min(ratio * a, ratio.clamp(1 - c["clip"], 1 + c["clip"]) * a).mean()
                 vf = 0.5 * (value - ret[idx]).pow(2).mean()
                 ent = dist.entropy().mean()
                 loss = pg + c["vf_coef"] * vf - c["ent_coef"] * ent

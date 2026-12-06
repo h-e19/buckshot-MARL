@@ -61,3 +61,17 @@ def test_one_update_end_to_end():
     stats = learner.update()
     assert np.isfinite(list(stats.values())).all()
     assert learner.buf == []
+
+
+def test_update_with_one_row_left_over():
+    """A batch one longer than a multiple of the minibatch leaves a single-row minibatch."""
+    torch.manual_seed(0)
+    pol = PPOPolicy("ppo-t", *env_dims(B.BuckshotMPEnv()), hidden=[16, 16])
+    learner = PPOLearner(pol, rollout=257, minibatch=256, epochs=2)
+    runner = Runner([pol], n_games=8, seed=0)
+    while not learner.ready():
+        learner.add(runner.step().get("ppo-t", []))
+    learner.buf = learner.buf[:257]
+    stats = learner.update()
+    assert np.isfinite(list(stats.values())).all()
+    assert all(torch.isfinite(p).all() for p in pol.net.parameters())
