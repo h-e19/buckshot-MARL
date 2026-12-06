@@ -14,8 +14,8 @@ from marl.types import Policy, Transition, env_dims  # noqa: E402
 
 
 def test_env_dims_read_from_env():
-    assert env_dims(B.BuckshotMPEnv(n_players=4)) == (109, 44)
-    assert env_dims(B.BuckshotMPEnv(n_players=2)) == (109, 44)
+    assert env_dims(B.BuckshotMPEnv(n_players=4)) == (148, 44)
+    assert env_dims(B.BuckshotMPEnv(n_players=2)) == (148, 44)
 
 
 def test_random_policy_is_a_policy():

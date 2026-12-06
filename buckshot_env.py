@@ -16,6 +16,18 @@ they look like players who are already out (hp_start 0 tells them apart).
 Each observation ends with a recent-events block: what every other seat did
 since this seat's last turn ended (shots, damage, item uses), plus the shells
 spent in that time. Only public information goes in.
+
+Then two seat-identity blocks (v3):
+  memory  per other seat, totals for the whole game (not reset each turn):
+          shots it aimed at me, damage it did to me, items it stole from me,
+          times it jammed me. Lets an agent hold a grudge within a game.
+  tags    per other seat, who is sitting there: a one-hot over TAG_NAMES
+          (the agent's type, e.g. "ppo" or "dqn") plus a frozen bit (1 = not
+          learning: a past snapshot or a bot). Tags are passed to reset() as
+          options={"tags": {seat: name}, "frozen": {seat: bool}}; the Runner
+          does this from each policy's algo. Seats with no tag are all zeros.
+The tag says WHAT a seat is, never which seat number it is, so one network
+still plays any seat.
 """
 import random
 
@@ -48,6 +60,18 @@ PER_PLAYER_OBS = 4 + N_ITEMS  # hp, hp_start, jammed, phones used this load, ite
 SHOT_SELF, SHOT_ME, SHOT_OTHERS, DMG_ME, DMG_OTHERS = range(5)
 RECENT_PER_SEAT = 5 + N_ITEMS
 RECENT_OBS = (SEATS - 1) * RECENT_PER_SEAT + 2  # + live, blank shells spent
+# game-long memory, per other seat: what that seat did to me this game
+MEM_SHOT_ME, MEM_DMG_ME, MEM_STOLE_FROM_ME, MEM_JAMMED_ME = range(4)
+MEMORY_PER_SEAT = 4
+MEMORY_OBS = (SEATS - 1) * MEMORY_PER_SEAT
+# Who sits in a seat. Append new types in a spare slot so the observation size
+# stays the same; renaming or reordering breaks every checkpoint.
+TAG_NAMES = ["ppo", "dqn", "nfsp", "rainbow", "random", "heuristic", "spare1", "spare2"]
+TAG_PER_SEAT = len(TAG_NAMES) + 1  # + frozen bit
+TAG_OBS = (SEATS - 1) * TAG_PER_SEAT
+BASE_OBS = SEATS * PER_PLAYER_OBS + 5 + MAX_SHELLS  # 65: the table as it is now
+OBS_V2 = BASE_OBS + RECENT_OBS                     # 109: everything before seat identity
+OBS_LEN = OBS_V2 + MEMORY_OBS + TAG_OBS            # 109 + 12 + 27 = 148
 OBS_HIGH = 32
 
 
@@ -57,7 +81,7 @@ def rank_reward(rank, n):
 
 
 class BuckshotMPEnv(AECEnv):
-    metadata = {"name": "buckshot_mp_v2", "render_modes": ["ansi"], "is_parallelizable": False}
+    metadata = {"name": "buckshot_mp_v3", "render_modes": ["ansi"], "is_parallelizable": False}
 
     def __init__(self, n_players=4, max_steps=500, render_mode=None, log_events=True):
         assert 2 <= n_players <= SEATS
@@ -79,7 +103,7 @@ class BuckshotMPEnv(AECEnv):
         self.A_STEAL_JAM = self.A_STEAL + O * len(STEALABLE)  # 9: steal jammer from j, jam t
         self.n_actions = self.A_STEAL_JAM + O * O         # 44
 
-        obs_len = SEATS * PER_PLAYER_OBS + 5 + MAX_SHELLS + RECENT_OBS  # 65 + 44 = 109
+        obs_len = OBS_LEN
         self.action_spaces = {a: spaces.Discrete(self.n_actions) for a in self.possible_agents}
         self.observation_spaces = {
             a: spaces.Dict({
@@ -138,6 +162,9 @@ class BuckshotMPEnv(AECEnv):
         # recent[observer][actor]: what actor did since observer's last turn ended
         self.recent = {s: {x: np.zeros(RECENT_PER_SEAT) for x in self.seats} for s in self.seats}
         self.spent = {s: np.zeros(2) for s in self.seats}  # live, blank since observer's last turn
+        # memory[observer][actor]: what actor did to observer this whole game
+        self.memory = {s: {x: np.zeros(MEMORY_PER_SEAT) for x in self.seats} for s in self.seats}
+        self.tags = self._read_tags(options or {})
         self.shell_deck = []
         self._load_shells()
         self._deal_items()
@@ -148,7 +175,22 @@ class BuckshotMPEnv(AECEnv):
         self.truncations = {a: False for a in self.agents}
         self.infos = {a: {} for a in self.agents}
         self.agent_selection = self.rng.choice(self.agents)
-        self._log(type="start", n_players=self.N, first=self.agent_selection, hp=start)
+        self._log(type="start", n_players=self.N, first=self.agent_selection, hp=start,
+                  tags={s: list(t) for s, t in self.tags.items()})
+
+    def _read_tags(self, options):
+        """seat -> (tag name, frozen) from reset options; seats without a tag are left out."""
+        tags, frozen = options.get("tags") or {}, options.get("frozen") or {}
+        out = {}
+        for s, name in tags.items():
+            if s not in self.possible_agents:
+                raise ValueError(f"tag for {s!r}, which is not a player seat at this table")
+            if name is None:
+                continue
+            if name not in TAG_NAMES:
+                raise ValueError(f"unknown tag {name!r}; add it to TAG_NAMES in a spare slot")
+            out[s] = (name, bool(frozen.get(s, False)))
+        return out
 
     # ------------------------------------------------------------------- step
     def step(self, action):
@@ -179,6 +221,7 @@ class BuckshotMPEnv(AECEnv):
             self.inv[a][JAMMER] -= 1
             self._seen(a, 5 + JAMMER)
             self._jam(target)
+            self.memory[target][a][MEM_JAMMED_ME] += 1
         elif action < self.A_STEAL_JAM:
             j, k = divmod(action - self.A_STEAL, len(STEALABLE))
             k, victim = STEALABLE[k], self._rel(a, j + 1)
@@ -193,6 +236,7 @@ class BuckshotMPEnv(AECEnv):
             self.inv[a][JAMMER] -= 1
             self._seen(a, 5 + JAMMER)
             self._jam(target)
+            self.memory[target][a][MEM_JAMMED_ME] += 1
 
         ev, self._ev = self._ev, None
         if ev is not None:
@@ -239,10 +283,12 @@ class BuckshotMPEnv(AECEnv):
             self._seen(a, SHOT_SELF)
         else:
             self._seen(a, SHOT_ME, SHOT_OTHERS, target)
+            self.memory[target][a][MEM_SHOT_ME] += 1
         if shell == 1:
             lost = min(dmg, self.hp[target])
             if target != a:
                 self._seen(a, DMG_ME, DMG_OTHERS, target, lost)
+                self.memory[target][a][MEM_DMG_ME] += lost
             self.hp[target] = max(0, self.hp[target] - dmg)
             if self.hp[target] == 0:
                 place = len(self._alive()) + 1  # finished behind everyone still alive
@@ -298,6 +344,7 @@ class BuckshotMPEnv(AECEnv):
         self._seen(a, 5 + ADREN)
         self.inv[victim][k] -= 1
         self.inv[a][k] += 1
+        self.memory[victim][a][MEM_STOLE_FROM_ME] += 1
 
     def _eject(self):
         """Remove the chambered shell. Everyone sees it, so update public counts."""
@@ -449,7 +496,18 @@ class BuckshotMPEnv(AECEnv):
             recent += list(self.recent[agent][self._rel(agent, off)])
         recent += list(self.spent[agent])
         recent = np.minimum(recent, OBS_HIGH)
-        obs = np.array(per_player + public + known + list(recent), np.float32)
+        memory, tags = [], []
+        for off in range(1, SEATS):
+            x = self._rel(agent, off)
+            memory += list(self.memory[agent][x])
+            t = np.zeros(TAG_PER_SEAT)
+            if x in self.tags:
+                name, frozen = self.tags[x]
+                t[TAG_NAMES.index(name)] = 1.0
+                t[-1] = float(frozen)
+            tags += list(t)
+        memory = np.minimum(memory, OBS_HIGH)
+        obs = np.array(per_player + public + known + list(recent) + list(memory) + tags, np.float32)
         return {"observation": obs, "action_mask": self._mask(agent)}
 
     # ---------------------------------------------------------------- helpers

@@ -41,7 +41,7 @@ def test_pettingzoo_api(n):
 def test_fixed_sizes(n):
     env = B.BuckshotMPEnv(n_players=n)
     env.reset(seed=0)
-    assert env.observation_space("p0")["observation"].shape == (109,)
+    assert env.observation_space("p0")["observation"].shape == (B.OBS_LEN,) == (148,)
     assert env.n_actions == 44
 
 
@@ -168,7 +168,7 @@ def test_loads_come_from_the_game_batches(n):
 
 def recent_block(env, agent):
     """(3 other seats x 14 counters, [live, blank] spent) from agent's observation."""
-    tail = env.observe(agent)["observation"][-B.RECENT_OBS:]
+    tail = env.observe(agent)["observation"][B.BASE_OBS:B.OBS_V2]
     return tail[:-2].reshape(B.SEATS - 1, B.RECENT_PER_SEAT), tail[-2:]
 
 
@@ -255,7 +255,7 @@ def test_retaliation_and_grudge_by_hand():
 def test_retaliation_ratio_finds_a_vengeful_policy():
     """A policy reading 'shot me' from the recent-events block shows up above chance."""
     def vengeful(obs, mask, rng):
-        block = obs[-B.RECENT_OBS:-2].reshape(B.SEATS - 1, B.RECENT_PER_SEAT)
+        block = obs[B.BASE_OBS:B.OBS_V2 - 2].reshape(B.SEATS - 1, B.RECENT_PER_SEAT)
         back = [off for off in range(1, B.SEATS) if block[off - 1][B.SHOT_ME] and mask[off]]
         return back[0] if back else behavior.random_policy(obs, mask, rng)
 
@@ -263,6 +263,83 @@ def test_retaliation_ratio_finds_a_vengeful_policy():
                              ({"vengeful": vengeful}, 1.5, 9.0)):
         s = behavior.summarize(*behavior.run_games(policies, 300, n_players=4, seed=0))
         assert lo < s["retaliation_ratio"] < hi, s["retaliation_ratio"]
+
+
+def memory_block(env, agent):
+    """(3 other seats x 4 game-long counters) from agent's observation."""
+    o = env.observe(agent)["observation"]
+    return o[B.OBS_V2:B.OBS_V2 + B.MEMORY_OBS].reshape(B.SEATS - 1, B.MEMORY_PER_SEAT)
+
+
+def tag_block(env, agent):
+    """(3 other seats x (one-hot over TAG_NAMES + frozen bit)) from agent's observation."""
+    return env.observe(agent)["observation"][-B.TAG_OBS:].reshape(B.SEATS - 1, B.TAG_PER_SEAT)
+
+
+def test_memory_lasts_the_whole_game():
+    env = B.BuckshotMPEnv(n_players=4)
+    env.reset(seed=4)
+    for s in env.seats:
+        env.inv[s][:] = 0
+        env.hp[s] = env.hp_start[s] = 4
+    env.inv["p1"][[B.SAW, B.JAMMER, B.ADREN]] = 1
+    env.inv["p0"][B.CIGS] = 1
+    env.agent_selection = "p1"
+    env.shells = [1, 0, 0, 1, 1]
+    env.pub_live, env.pub_blank = 3, 2
+    item = lambda k: env.A_ITEM + B.UNTARGETED.index(k)  # noqa: E731
+    cigs = B.STEALABLE.index(B.CIGS)
+
+    env.step(env.A_STEAL + 2 * len(B.STEALABLE) + cigs)  # p1 steals cigs from +3 = p0
+    env.step(env.A_JAM + 1)            # p1 jams +2 = p3
+    env.step(item(B.SAW))
+    env.step(env.A_SHOOT + 3)          # p1 shoots p0: live, sawed, 2 damage; turn passes
+    mem = memory_block(env, "p0")      # p0 sees p1 at offset +1
+    assert list(mem[0]) == [1, 2, 1, 0]
+    assert not mem[1:].any()
+    assert list(memory_block(env, "p3")[1]) == [0, 0, 0, 1]  # p1 is +2 from p3: jammed me
+    assert not memory_block(env, "p2").any()
+
+    # p2 plays, the turn passes p3 (jammed) and comes back round: p0's memory of p1 is kept
+    env.step(env.A_SHOOT + 2)          # p2 shoots +2 = p0: blank, turn passes
+    assert list(memory_block(env, "p0")[0]) == [1, 2, 1, 0]
+    assert list(memory_block(env, "p0")[1]) == [1, 0, 0, 0]  # p2 is +2 from p0
+    env.reset(seed=5)
+    assert not memory_block(env, "p0").any()
+
+
+def test_tags_say_who_sits_where():
+    env = B.BuckshotMPEnv(n_players=3)
+    env.reset(seed=1, options={"tags": {"p0": "ppo", "p1": "dqn", "p2": "random"},
+                               "frozen": {"p2": True}})
+    t = tag_block(env, "p0")           # offsets +1 = p1, +2 = p2, +3 = empty seat
+    assert t[0][B.TAG_NAMES.index("dqn")] == 1 and t[0].sum() == 1
+    assert t[1][B.TAG_NAMES.index("random")] == 1 and t[1][-1] == 1 and t[1].sum() == 2
+    assert not t[2].any()
+    t = tag_block(env, "p2")           # from p2: +1 = empty seat, +2 = p0, +3 = p1
+    assert not t[0].any()
+    assert t[1][B.TAG_NAMES.index("ppo")] == 1 and t[1][-1] == 0
+    assert t[2][B.TAG_NAMES.index("dqn")] == 1
+    env.reset(seed=1)                  # no options: everyone untagged
+    assert not tag_block(env, "p0").any()
+
+
+def test_tags_are_seat_relative():
+    env = B.BuckshotMPEnv(n_players=4)
+    env.reset(seed=2, options={"tags": {"p0": "ppo", "p1": "dqn", "p2": "nfsp", "p3": "random"}})
+    for agent in env.seats:
+        for off in range(1, B.SEATS):
+            other = env._rel(agent, off)
+            want = {"p0": "ppo", "p1": "dqn", "p2": "nfsp", "p3": "random"}[other]
+            assert tag_block(env, agent)[off - 1][B.TAG_NAMES.index(want)] == 1
+
+
+def test_unknown_tag_is_refused():
+    env = B.BuckshotMPEnv(n_players=2)
+    with pytest.raises(ValueError, match="unknown tag"):
+        env.reset(seed=0, options={"tags": {"p1": "alphazero"}})
+    with pytest.raises(ValueError, match="not a player seat"):
+        env.reset(seed=0, options={"tags": {"p3": "ppo"}})
 
 
 if __name__ == "__main__":

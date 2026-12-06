@@ -33,7 +33,7 @@ def register(algo: str):
 
 def save_checkpoint(policy: Policy, store: str, run: str, moves: int,
                     obs_dim: int, n_actions: int, config: dict | None = None,
-                    env_version: str = "buckshot_mp_v2") -> str:
+                    env_version: str = "buckshot_mp_v3") -> str:
     """Save `policy` into a new checkpoint folder and return its path."""
     path = os.path.join(store, run, f"{policy.name}-{moves}")
     os.makedirs(path, exist_ok=False)

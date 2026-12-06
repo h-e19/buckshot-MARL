@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seat identity: memory and tags</title>
+<style>
+:root{
+  --bg:#f7f5f0; --surface:#ffffff; --ink:#1d1b18; --muted:#6b665d; --line:#e3ded3;
+  --accent:#b7791f; --good:#2f7d4f; --warn:#a6501a; --info:#3a6ea5;
+  --c-table:#3a6ea5; --c-recent:#2f7d4f; --c-mem:#7a4fb3; --c-tag:#b7791f;
+  --code-bg:#f0ece3;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16151a; --surface:#1f1e24; --ink:#ece9e2; --muted:#a29d93; --line:#34323a;
+    --accent:#e0a84a; --good:#5fbf86; --warn:#e58a4f; --info:#6ea3dc;
+    --c-table:#4f86c4; --c-recent:#3f9a66; --c-mem:#9670d0; --c-tag:#c99433;
+    --code-bg:#2a2930;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16151a; --surface:#1f1e24; --ink:#ece9e2; --muted:#a29d93; --line:#34323a;
+  --accent:#e0a84a; --good:#5fbf86; --warn:#e58a4f; --info:#6ea3dc;
+  --c-table:#4f86c4; --c-recent:#3f9a66; --c-mem:#9670d0; --c-tag:#c99433;
+  --code-bg:#2a2930;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:40px 16px 80px}
+h1{font-size:2.1rem;line-height:1.15;margin:0 0 .4em;letter-spacing:-.01em}
+h2{font-size:1.45rem;margin:2.4em 0 .2em}
+h2 .n{color:var(--accent);margin-right:.4em}
+h3{font-size:1.05rem;margin:1.4em 0 .3em}
+.kicker{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:2.6em}
+.kicker + h2{margin-top:.1em}
+.intro{color:var(--muted);margin:0 0 1em}
+p{margin:.5em 0 .9em}
+.lede{font-size:1.12rem;color:var(--muted);max-width:62ch}
+code{font:.88em/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--code-bg);padding:.1em .35em;border-radius:4px}
+pre{background:var(--code-bg);border-radius:10px;padding:12px 14px;overflow-x:auto;font:.85rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+pre code{background:none;padding:0}
+pre .c{color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+.status{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:22px 0}
+.status div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:.92rem}
+.status b{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em}
+.status .done b{color:var(--good)} .status .todo b{color:var(--warn)}
+nav.toc ol{columns:2;column-gap:28px;padding-left:1.2em;margin:8px 0;font-size:.95rem}
+nav.toc a{color:var(--ink);text-decoration:none;border-bottom:1px dotted var(--line)}
+@media (max-width:700px){ nav.toc ol{columns:1} h1{font-size:1.7rem} .two{grid-template-columns:1fr !important} }
+.callout{border-left:4px solid var(--info);background:var(--surface);padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0}
+.callout.warn{border-color:var(--warn)} .callout.good{border-color:var(--good)}
+.callout b:first-child{display:block;margin-bottom:2px}
+table{width:100%;border-collapse:collapse;font-size:.93rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tablewrap{overflow-x:auto}
+.pill{display:inline-block;font-size:.72rem;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);vertical-align:2px}
+.pill.new{border-color:var(--good);color:var(--good)} .pill.tricky{border-color:var(--warn);color:var(--warn)}
+.bar{display:flex;width:100%;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin:12px 0 4px;min-height:52px}
+.bar div{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.74rem;color:#fff;font-weight:600;line-height:1.2;
+  border-right:1px solid rgba(255,255,255,.4);overflow:hidden;white-space:nowrap;padding:0 3px;text-align:center}
+.bar div:last-child{border-right:0}
+.bar small{font-weight:500;opacity:.9}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.85rem;color:var(--muted);margin:6px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.svgwrap{overflow-x:auto}
+.svgwrap svg{min-width:640px;width:100%;height:auto;display:block}
+svg text{fill:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+svg .muted{fill:var(--muted)}
+svg .box{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+svg .hl{fill:var(--surface);stroke:var(--accent);stroke-width:2}
+svg .arrow{stroke:var(--muted);stroke-width:1.6;fill:none;marker-end:url(#ah)}
+.mem td:nth-child(n+2){font-variant-numeric:tabular-nums;text-align:center}
+.verdict{font-weight:600;white-space:nowrap}
+.verdict.go{color:var(--good)} .verdict.no{color:var(--warn)}
+dl.gloss{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;font-size:.93rem}
+dl.gloss dt{font-weight:600} dl.gloss dd{margin:0}
+@media (max-width:700px){ dl.gloss{grid-template-columns:1fr} dl.gloss dd{margin-bottom:8px} }
+footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Giving the agents an identity</h1>
+<p class="lede">What changed in the observation so agents can tell their opponents apart, how old checkpoints carry over, and how to run the same experiment with DQN on a tight time budget. Each part assumes only the parts before it.</p>
+
+<div class="status">
+  <div class="done"><b>Done · on branch a/s2-seat-identity</b>Game memory and seat tags in the observation (109 → 148 numbers)</div>
+  <div class="done"><b>Done</b>Runner tags mixed tables automatically; tags off in self-play</div>
+  <div class="done"><b>Done</b>Warm start for old checkpoints, plus <code>run.init_from</code> to keep training them</div>
+  <div class="todo"><b>To build</b>Seat sampler and several learners in one training loop (mixed tables)</div>
+  <div class="todo"><b>To build</b>Bots with distinct styles, and DQN (lane C)</div>
+</div>
+
+<nav class="toc"><ol>
+  <li><a href="#why">Why self-play hit a wall</a></li>
+  <li><a href="#obs">The new observation</a></li>
+  <li><a href="#memory">Game memory: grudges within a game</a></li>
+  <li><a href="#tags">Seat tags: who is sitting there</a></li>
+  <li><a href="#trap">The tricky part: tags nobody trained on</a></li>
+  <li><a href="#warm">Warm start: keep last night's agents</a></li>
+  <li><a href="#dqn">Doing it with DQN, on few seeds</a></li>
+  <li><a href="#decisions">Decisions for you</a></li>
+  <li><a href="#gloss">Glossary</a></li>
+</ol></nav>
+
+<!-- ============================================================ -->
+<div class="kicker">Part 1 · Easy</div>
+<h2 id="why"><span class="n">1</span>Why self-play hit a wall</h2>
+<p class="intro">What last night's agents learned, and the two things missing for social behaviour.</p>
+
+<p>After 30–60M moves of self-play, the agents read the odds very well. They shoot themselves only when the shell is <b>surely blank</b> (92–94% of the time), use the saw right before shooting someone else, and act on what the magnifying glass shows. Against random players they win about 86%.</p>
+<p>But they treat every opponent the same: shots, jams and steals spread evenly over the table. Two things stop anything social from appearing:</p>
+<div class="two">
+  <div class="card"><b>They can't tell opponents apart.</b><br>The observation said what each seat <em>holds</em> (HP, items) and what it did <em>since my last turn</em>. Nothing said who that seat is, or what it did to me earlier this game.</div>
+  <div class="card"><b>Every opponent is the same network.</b><br>In self-play all four seats are copies of one policy. There's no "other kind of player" to learn about, so who-is-who would carry no information even if they could see it.</div>
+</div>
+<p>This branch fixes the first. Mixed tables (different algorithms, frozen snapshots, bots) fix the second; that's the next piece to build. <b>Each is useless without the other</b>, which is why the observation change comes first.</p>
+
+<!-- ============================================================ -->
+<div class="kicker">Part 2 · Easy</div>
+<h2 id="obs"><span class="n">2</span>The new observation</h2>
+<p class="intro">Two blocks appended at the end. Nothing before them moved.</p>
+
+<div class="bar" role="img" aria-label="Observation layout: table 65, recent events 44, memory 12, tags 27">
+  <div style="flex:65;background:var(--c-table)">table<small>65</small></div>
+  <div style="flex:44;background:var(--c-recent)">recent events<small>44</small></div>
+  <div style="flex:12;background:var(--c-mem)">mem<small>12</small></div>
+  <div style="flex:27;background:var(--c-tag)">tags<small>27</small></div>
+</div>
+<div class="legend">
+  <span><i style="background:var(--c-table)"></i>table now: HP, items, shells, what I know (unchanged)</span>
+  <span><i style="background:var(--c-recent)"></i>since my last turn (unchanged)</span>
+  <span><i style="background:var(--c-mem)"></i><b>new</b> game memory, 4 per other seat</span>
+  <span><i style="background:var(--c-tag)"></i><b>new</b> seat tags, 9 per other seat</span>
+</div>
+
+<p>Putting the new numbers <b>at the end</b> is deliberate: the first 109 numbers mean exactly what they meant before, so an old network can be upgraded by adding inputs instead of retraining (Part 6). The environment's version is now <code>buckshot_mp_v3</code>; checkpoints record it.</p>
+<p>Everything is still <b>seat-relative</b>: the three blocks per seat are ordered +1, +2, +3 clockwise from whoever is acting, so one network still plays any seat.</p>
+
+<!-- ============================================================ -->
+<div class="kicker">Part 3 · Easy</div>
+<h2 id="memory"><span class="n">3</span>Game memory: grudges within a game</h2>
+<p class="intro">Four running totals per other seat, kept for the whole game.</p>
+
+<p>The recent-events block already said "p1 shot me", but it's wiped every time my turn ends. Memory keeps <b>what each seat has done to me this game</b>:</p>
+<div class="tablewrap"><table>
+  <tr><th>Counter</th><th>Goes up when that seat…</th></tr>
+  <tr><td>shot at me</td><td>aims the gun at me (live or blank)</td></tr>
+  <tr><td>damage to me</td><td>hits me with a live shell (2 if sawed)</td></tr>
+  <tr><td>stole from me</td><td>uses adrenaline to take one of my items</td></tr>
+  <tr><td>jammed me</td><td>uses a jammer on me (its own or one it stole)</td></tr>
+</table></div>
+
+<h3>Walk-through (this is one of the tests)</h3>
+<p>Four players, 4 HP each. On one turn p1 steals cigarettes from p0, jams p3, saws the gun and shoots p0 with a live shell. Then p2 shoots p0 with a blank. What p0 now sees in its memory block:</p>
+<div class="tablewrap"><table class="mem">
+  <tr><th>Seat (from p0)</th><th>shot at me</th><th>damage to me</th><th>stole from me</th><th>jammed me</th></tr>
+  <tr><td>+1 = p1</td><td>1</td><td>2</td><td>1</td><td>0</td></tr>
+  <tr><td>+2 = p2</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+  <tr><td>+3 = p3</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+</table></div>
+<p>p3's memory shows p1 at +2 with "jammed me = 1". These rows survive turn changes and reloads, and reset only when a new game starts. <b>This helps even in pure self-play</b>: "the seat that has hurt me most" is useful to know whoever is sitting there.</p>
+<p class="muted">One game is one round, so memory never carries across games. A grudge against a <em>kind</em> of player across games is what tags are for.</p>
+
+<!-- ============================================================ -->
+<div class="kicker">Part 4 · Medium</div>
+<h2 id="tags"><span class="n">4</span>Seat tags: who is sitting there</h2>
+<p class="intro">A label per seat saying what kind of agent it is, filled in by the Runner.</p>
+
+<p>Each other seat gets 9 numbers: a <b>one-hot</b> (a row of zeros with a single 1) over the agent types, plus a <b>frozen bit</b> that is 1 when that seat doesn't learn (a past snapshot or a bot).</p>
+<pre><code>TAG_NAMES = ["ppo", "dqn", "nfsp", "rainbow", "random", "heuristic", "spare1", "spare2"]
+<span class="c"># a seat holding a frozen random bot:  0 0 0 0 1 0 0 0 | 1</span>
+<span class="c"># a seat holding a learning DQN:       0 1 0 0 0 0 0 0 | 0</span>
+<span class="c"># an empty seat or an untagged one:    all zeros</span></code></pre>
+
+<p><b>The tag says what a seat is, never which seat number.</b> "p2" is just a chair; "dqn" is a kind of opponent the agent can learn habits for and recognise anywhere at the table.</p>
+
+<h3>Who sets them</h3>
+<div class="svgwrap">
+<svg viewBox="0 0 760 150" role="img" aria-label="Runner seats policies, passes tags to env.reset, env writes them into each observation, the network reads them">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+  <rect class="box" x="10" y="30" width="190" height="90" rx="10"/>
+  <text x="105" y="58" text-anchor="middle" font-weight="600">1 · Runner</text>
+  <text x="105" y="78" text-anchor="middle" class="muted" font-size="12">seats the policies</text>
+  <text x="105" y="94" text-anchor="middle" class="muted" font-size="12">tag = its algo</text>
+  <text x="105" y="110" text-anchor="middle" class="muted" font-size="12">frozen = not learning</text>
+  <rect class="hl" x="270" y="30" width="200" height="90" rx="10"/>
+  <text x="370" y="58" text-anchor="middle" font-weight="600">2 · env.reset(options)</text>
+  <text x="370" y="80" text-anchor="middle" class="muted" font-size="12">{"tags": {"p1": "dqn", …},</text>
+  <text x="370" y="98" text-anchor="middle" class="muted" font-size="12"> "frozen": {"p2": true}}</text>
+  <rect class="box" x="540" y="30" width="210" height="90" rx="10"/>
+  <text x="645" y="58" text-anchor="middle" font-weight="600">3 · observe(seat)</text>
+  <text x="645" y="80" text-anchor="middle" class="muted" font-size="12">writes each other seat's tag,</text>
+  <text x="645" y="98" text-anchor="middle" class="muted" font-size="12">seat-relative, into the last 27</text>
+  <path class="arrow" d="M200,75 L266,75"/>
+  <path class="arrow" d="M470,75 L536,75"/>
+</svg>
+</div>
+<p><b>1 · Runner.</b> When a game starts, it already knows which policy sits where. It reads each policy's <code>algo</code> (the name it's registered under, like <code>"ppo"</code>) unless the policy sets its own <code>tag</code>. A future DQN registered as <code>"dqn"</code> gets tagged with no extra work.<br>
+<b>2 · reset.</b> The env checks every name against <code>TAG_NAMES</code> and refuses unknown ones loudly, so a typo can't silently produce an untagged seat.<br>
+<b>3 · observe.</b> Fills the tag block from the acting seat's point of view, like every other block.</p>
+<p><code>behavior.py</code>'s <code>run_games</code> takes the same tags (<code>tags={label: (name, frozen)}</code>), and the start of each game's event log records them.</p>
+
+<div class="callout good"><b>Adding a new kind of agent later</b>Put its name in a <code>spare</code> slot. The observation size stays at 148 and every checkpoint keeps working. Adding a <em>ninth</em> name, or reordering the list, changes the size and breaks them all.</div>
+
+<!-- ============================================================ -->
+<div class="kicker">Part 5 · Medium <span class="pill tricky">the tricky part</span></div>
+<h2 id="trap"><span class="n">5</span>The tricky part: tags nobody trained on</h2>
+<p class="intro">Two rules that keep tags from quietly wrecking evaluation.</p>
+
+<p>A network only learns what an input means from games where that input shows up. That creates two silent traps:</p>
+<div class="tablewrap"><table>
+  <tr><th>Trap</th><th>What would go wrong</th><th>Rule</th></tr>
+  <tr><td><b>Random starting weights on unseen tags</b></td>
+      <td>A fresh network starts with random weights on every input. The "random" tag is never on during self-play, so its weights stay random. In the vs-random evaluation it switches on and nudges every decision by noise. The win-rate chart gets worse for no real reason.</td>
+      <td>Tag inputs <b>start at zero weight</b> (<code>silence_tag_inputs</code> in <code>nets.py</code>). An unseen tag has exactly no effect until training gives it one.</td></tr>
+  <tr><td><b>Tags in self-play turn into a bias</b></td>
+      <td>If self-play tagged every opponent "ppo, learning", that input would always be 1 and the network would lean on it like a constant. Against anything else it disappears, and the agent plays as if part of its brain were switched off.</td>
+      <td><b>No tags in pure self-play.</b> The Runner tags seats only when the table has more than one policy. A self-play table says nothing about who-is-who anyway.</td></tr>
+</table></div>
+<div class="callout warn"><b>For lane C: call <code>silence_tag_inputs</code> on your first layer</b>DQN and NFSP build their own networks. Each must zero its tag columns the same way, or it hits the first trap. It's one line after building the network; it does nothing if the input size isn't 148.</div>
+
+<!-- ============================================================ -->
+<div class="kicker">Part 6 · Medium</div>
+<h2 id="warm"><span class="n">6</span>Warm start: keep last night's agents</h2>
+<p class="intro">Old checkpoints expect 109 inputs; the env now gives 148. Upgrade them instead of retraining.</p>
+
+<p>Because the new numbers sit at the end, only the network's first layer reads them. The converter gives that layer <b>39 extra input columns, all zero</b>. The upgraded network ignores memory and tags at first, so it plays exactly like the original, and it starts learning to use them as soon as training continues.</p>
+<pre><code><span class="c"># every checkpoint of a run → runs/&lt;run&gt;-v3/ckpt/…</span>
+python -m marl.warmstart runs/lap1-night-base-s2
+
+<span class="c"># several runs at once (the second batch too, once it finishes)</span>
+python -m marl.warmstart runs/lap1-night-base-s1 runs/lap1-night-base-s2 runs/lap1-night-base-s4
+
+<span class="c"># keep training an upgraded checkpoint</span>
+python -m marl.train configs/selfplay_ppo.toml --set run.init_from="runs/lap1-night-base-s2-v3/ckpt/ppo-self-40000003"</code></pre>
+
+<h3>Checked, not assumed</h3>
+<div class="tablewrap"><table>
+  <tr><th>Check</th><th>Result</th></tr>
+  <tr><td>Old vs upgraded <code>base-s2</code> (40M moves) on 2,050 real game states, 1,686 with memory filled in and all tagged</td><td class="num">max difference 0.0 in both action scores and value</td></tr>
+  <tr><td>Upgraded <code>base-s2</code> vs 3 random players, before any new training (400 games)</td><td class="num">0.885 win rate (a fresh net: ~0.25)</td></tr>
+  <tr><td>40k moves of training from the upgraded checkpoint</td><td class="num">value loss ~0.06, explained variance ~0.4: picks up where the night run left off</td></tr>
+  <tr><td>Speed of the env alone, random play</td><td class="num">~4.3k vs ~5.0k moves/s, 10–15% slower (measured while the second batch ran; training is mostly network time, so the hit there is smaller)</td></tr>
+  <tr><td>Test suite</td><td class="num">46 passed (memory, tags, runner tagging, warm start)</td></tr>
+</table></div>
+<p class="muted">The second-night jobs started before this change, so they produce 109-input checkpoints too. Upgrade them the same way when they finish.</p>
+
+<!-- ============================================================ -->
+<div class="kicker">Part 7 · Medium</div>
+<h2 id="dqn"><span class="n">7</span>Doing it with DQN, on few seeds</h2>
+<p class="intro">Start DQN on 148 inputs directly, and spend the time saved on mixed tables instead of a big sweep.</p>
+
+<h3>148 inputs, from scratch</h3>
+<p><b>Start DQN on the new observation.</b> Warm starting is only a way to avoid throwing away trained networks; DQN has none yet, so there's nothing to carry over. Training it on 109 first would produce checkpoints you'd immediately have to convert. Memory is useful from the first game, and the tags stay switched off until DQN sits at a mixed table, so self-play pre-training works exactly as it did for PPO.</p>
+
+<h3>Don't repeat last night's sweep</h3>
+<p>The PPO sweep answered a question you don't need to ask again: <b>within sensible settings, the seed matters about as much as the setting.</b> Four base seeds spread about 1 point (0.850–0.859); most single changes landed inside that spread. Only the extremes were clearly worse, and learning levelled off around 30M moves. Apply that to DQN:</p>
+<div class="tablewrap"><table>
+  <tr><th>Run</th><th>Moves</th><th>Why</th></tr>
+  <tr><td><code>dqn-s0</code>, <code>dqn-s1</code></td><td class="num">≤30M</td><td>Default settings, two seeds. Two is the minimum to tell a real effect from a lucky seed.</td></tr>
+  <tr><td><code>dqn-alt</code> (optional)</td><td class="num">≤30M</td><td>One change to the setting DQN is most sensitive to (how fast exploration shrinks, or the learning rate). Run it only if the two defaults disagree or stall early.</td></tr>
+</table></div>
+<p>Stop a run once its win rate against random has been flat for about 5M moves; PPO showed the last half of a long run adds nothing. With 9 jobs at a time on one laptop, all three fit in one batch.</p>
+
+<h3>Then the experiment that matters</h3>
+<ol>
+  <li><b>PPO side:</b> warm-start two finished seeds (<code>base-s1</code>, <code>base-s2</code>). No retraining needed.</li>
+  <li><b>Build mixed tables:</b> a seat sampler in the Runner and several learners in <code>train.py</code>, with 10–20% of seats frozen snapshots.</li>
+  <li><b>Sanity test with bots:</b> one learner against tagged bots with distinct styles (one never shoots itself, one always hunts the HP leader). If it doesn't learn to treat them differently, tags aren't being used, and co-training won't show anything either.</li>
+  <li><b>Co-train:</b> 2 PPO + 2 DQN learners at one table, 2 seeds. Watch who-targets-whom by tag over time.</li>
+</ol>
+
+<div class="callout"><b>Why 2 seeds is enough for behaviour, but not for rankings</b>Ranking strength needs thousands of games, because the runs differ by 1–2 points. The behaviour you're looking for shows up as large gaps: self-shot rates of 0.92 against 0.33, an even 33/33/33 targeting split turning into 60/20/20. A gap that size shows up in both seeds or it isn't real. Save extra seeds for when a result looks surprising.</div>
+
+<!-- ============================================================ -->
+<div class="kicker">Part 8</div>
+<h2 id="decisions"><span class="n">8</span>Decisions for you</h2>
+<p class="intro">Each has a default, so you can just accept.</p>
+<div class="tablewrap"><table>
+  <tr><th>Decision</th><th>Options</th><th>Default (built)</th></tr>
+  <tr><td>What a tag names</td><td>Agent type · individual agent · nothing</td><td>Agent type: generalises to new snapshots and matches the research question</td></tr>
+  <tr><td>Tags in self-play</td><td>Off · on</td><td>Off (Part 5)</td></tr>
+  <tr><td>Memory counters</td><td>shot me, damage, stole, jammed · + more (e.g. healed while I watched)</td><td>Those four. Add more later only with a reason; each one changes the size</td></tr>
+  <tr><td>DQN start</td><td>148 from scratch · 109 then convert</td><td>148 from scratch</td></tr>
+  <tr><td>Seeds per condition</td><td>2 · 3+</td><td>2 now, a third only for surprising results</td></tr>
+  <tr><td>Move budget per run</td><td>30M cap · until flat</td><td>Until flat for ~5M, capped at 30M</td></tr>
+</table></div>
+<div class="callout warn"><b>Agree with the team before merging</b>This changes the shared observation (lane A's contract), and every existing checkpoint now needs the warm start to load. Lane C should build DQN against 148 inputs from the start.</div>
+
+<!-- ============================================================ -->
+<h2 id="gloss"><span class="n">9</span>Glossary</h2>
+<dl class="gloss">
+  <dt>Observation</dt><dd>The list of numbers an agent sees before each move. Now 148 long.</dd>
+  <dt>Seat-relative</dt><dd>Seats are described as +1, +2, +3 clockwise from whoever is acting, so one network fits every chair.</dd>
+  <dt>Game memory</dt><dd>Four running totals per other seat (shot at me, damage, stole, jammed), kept for the whole game.</dd>
+  <dt>Seat tag</dt><dd>Which kind of agent sits in a seat (ppo, dqn, random…), plus whether it is frozen.</dd>
+  <dt>One-hot</dt><dd>A row of zeros with a single 1 marking which option applies.</dd>
+  <dt>Frozen</dt><dd>Not learning: a saved past snapshot or a bot.</dd>
+  <dt>Mixed table</dt><dd>A game with more than one kind of policy seated. The only place tags are switched on.</dd>
+  <dt>Warm start</dt><dd>Reusing a trained network for a bigger observation by adding zero-weight inputs; it plays identically until trained further.</dd>
+  <dt><code>init_from</code></dt><dd>Training setting that starts a run from an existing checkpoint instead of a fresh network.</dd>
+  <dt>Seed</dt><dd>The number that fixes all the randomness of a run. Different seeds with the same settings show how much is luck.</dd>
+  <dt>Self-play</dt><dd>One learning network sitting in every seat.</dd>
+</dl>
+
+<footer>
+  Written against branch <code>a/s2-seat-identity</code> (from <code>main</code> at 4b7ee64). Files: <code>buckshot_env.py</code>, <code>marl/runner.py</code>, <code>marl/policies/nets.py</code>, <code>marl/warmstart.py</code>, <code>marl/train.py</code>, <code>behavior.py</code>, tests. Companion pages: <a href="environment_explainer.html">environment explainer</a>, <a href="training_plan.html">training plan</a>.
+</footer>
+</main>
+</body>
+</html>

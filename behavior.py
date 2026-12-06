@@ -40,21 +40,28 @@ def _bin(p):
     return ">2/3"
 
 
-def run_games(policies, n_games, n_players=4, seed=0, max_steps=500):
+def run_games(policies, n_games, n_players=4, seed=0, max_steps=500, tags=None):
     """Play games with `policies` ({label: fn(obs, mask, rng) -> action}) seated at random.
 
     Labels are drawn with replacement when there are fewer policies than players,
     so one policy can fill several seats. Returns (games, labels).
+    tags: optional {label: (tag name, frozen)} so trained agents see who sits where
+    (see TAG_NAMES in buckshot_env); without it every seat is untagged.
     """
     rng = random.Random(seed)
     names = list(policies)
     games, labels = [], []
     for g in range(n_games):
         env = BuckshotMPEnv(n_players=n_players, max_steps=max_steps)
-        env.reset(seed=seed * 1_000_003 + g)
-        seat_label = ({s: n for s, n in zip(env.possible_agents, rng.sample(names, n_players))}
+        seats = env.possible_agents
+        seat_label = ({s: n for s, n in zip(seats, rng.sample(names, n_players))}
                       if len(names) >= n_players else
-                      {s: rng.choice(names) for s in env.possible_agents})
+                      {s: rng.choice(names) for s in seats})
+        opts = None
+        if tags:
+            opts = {"tags": {s: tags[seat_label[s]][0] for s in seats if seat_label[s] in tags},
+                    "frozen": {s: tags[seat_label[s]][1] for s in seats if seat_label[s] in tags}}
+        env.reset(seed=seed * 1_000_003 + g, options=opts)
         nprng = np.random.default_rng(seed * 1_000_003 + g)
         for agent in env.agent_iter():
             obs, _, term, trunc, _ = env.last()
