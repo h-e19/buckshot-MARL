@@ -3,7 +3,7 @@
     python -m marl.evaluate [checkpoint ...] [--games 2000] [--players 4] [--seed 0]
 
 The random and heuristic bots always take part; checkpoint folders are added
-with load_checkpoint. In code:
+with load_checkpoint and named after their run (load_players). In code:
 
     games = tournament([RandomPolicy(), HeuristicPolicy(), ppo], n_games=2000)
     ratings = rate(games)
@@ -15,6 +15,7 @@ than seats, the least-played players are seated next; with fewer, every player
 gets at least one seat and the rest are drawn at random. Nobody learns.
 """
 import argparse
+import os
 import random
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -24,7 +25,8 @@ from openskill.models import PlackettLuce
 
 import behavior
 import buckshot_env as B
-from marl.checkpoint import load_checkpoint
+import marl.learners.ppo  # noqa: F401  (registers "ppo" so load_checkpoint can rebuild PPO checkpoints)
+from marl.checkpoint import load_checkpoint, read_meta
 from marl.policies.bots import HeuristicPolicy, RandomPolicy
 from marl.types import env_dims
 
@@ -126,13 +128,39 @@ def table(games, ratings):
 
 def print_report(games, ratings, behaviour=True):
     print(f"{len(games)} games, {sum(g.truncated for g in games)} truncated")
-    print(f"  {'player':>16}  {'ordinal':>7}  {'mu':>6}  {'sigma':>5}  {'seats':>6}  {'win':>5}  {'place':>5}")
-    for r in table(games, ratings):
-        print(f"  {r['name']:>16}  {r['ordinal']:7.2f}  {r['mu']:6.2f}  {r['sigma']:5.2f}  "
+    rows = table(games, ratings)
+    w = max([16] + [len(r["name"]) for r in rows])
+    print(f"  {'player':>{w}}  {'ordinal':>7}  {'mu':>6}  {'sigma':>5}  {'seats':>6}  {'win':>5}  {'place':>5}")
+    for r in rows:
+        print(f"  {r['name']:>{w}}  {r['ordinal']:7.2f}  {r['mu']:6.2f}  {r['sigma']:5.2f}  "
               f"{r['seats']:>6}  {r['win_rate']:.3f}  {r['mean_place']:5.2f}")
     if behaviour:
         print()
         behavior.print_report(behavior.summarize([g.events for g in games], [g.seats for g in games]))
+
+
+def load_players(paths, obs_dim, n_actions):
+    """Load checkpoint folders as tournament players, each named after its run.
+
+    Policies keep the name they trained under (every self-play PPO is "ppo-self"),
+    so names would clash. A checkpoint at <store>/<run>/ckpt/<name>-<moves> is
+    called <run>; the same run twice becomes <run>@<moves>.
+    """
+    def run_of(p):
+        parent = os.path.dirname(os.path.normpath(p))
+        return os.path.basename(os.path.dirname(parent)) if os.path.basename(parent) == "ckpt"             else os.path.basename(os.path.normpath(p))
+    runs = [run_of(p) for p in paths]
+    players, taken = [], set()
+    for p, run in zip(paths, runs):
+        name = run if runs.count(run) == 1 else f"{run}@{read_meta(p)['moves']}"
+        base, k = name, 2
+        while name in taken:                       # same checkpoint listed twice
+            name, k = f"{base}#{k}", k + 1
+        taken.add(name)
+        pol = load_checkpoint(p, obs_dim, n_actions)
+        pol.name = name
+        players.append(pol)
+    return players
 
 
 def main():
@@ -144,7 +172,7 @@ def main():
     args = ap.parse_args()
     obs_dim, n_actions = env_dims(B.BuckshotMPEnv())
     players = [RandomPolicy(seed=args.seed), HeuristicPolicy()]
-    players += [load_checkpoint(p, obs_dim, n_actions) for p in args.checkpoints]
+    players += load_players(args.checkpoints, obs_dim, n_actions)
     games = tournament(players, args.games, args.players, args.seed)
     print_report(games, rate(games))
 

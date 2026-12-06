@@ -110,9 +110,9 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
   <div class="cell" style="--k:var(--b)" data-s="Sprint 3 · Comparison &amp; co-training"><ul><li>Several learners at one table</li><li>Equal move budgets per learner</li><li>Runs the balanced table on laptop B</li></ul><span class="out">delivers: <b>co-training runs</b></span></div>
 
   <div class="lane" style="background:var(--c)">Person C<small>DQN, NFSP &amp; Rainbow</small></div>
-  <div class="cell" style="--k:var(--c)" data-s="Sprint 1 · Foundations"><ul><li>Double DQN with masking</li><li>Replay buffer</li><li>Trained standalone vs bots (no runner needed)</li></ul><span class="out">hands to <b>B</b>: DQN as a Policy + Learner</span></div>
-  <div class="cell" style="--k:var(--c)" data-s="Sprint 2 · First real learners"><ul><li>DQN moved onto the runner</li><li>NFSP on top of DQN</li><li>First Rainbow parts: dueling, 3-step returns</li></ul><span class="out">hands to <b>A</b>: DQN + NFSP checkpoints</span></div>
-  <div class="cell" style="--k:var(--c)" data-s="Sprint 3 · Comparison &amp; co-training"><ul><li>Rainbow: prioritised replay, distributional, noisy nets</li><li>DQN / NFSP / Rainbow tuning</li><li>Runs one co-training condition</li></ul><span class="out">delivers: <b>all non-PPO agents</b></span></div>
+  <div class="cell" style="--k:var(--c)" data-s="Sprint 1 · Foundations"><ul><li>Double DQN with masking, straight on the runner (148 inputs)</li><li>Replay buffer with next-state masks</li><li>4-player self-play, 2 seeds</li></ul><span class="out">hands to <b>A</b>: DQN checkpoints for the tournament</span></div>
+  <div class="cell" style="--k:var(--c)" data-s="Sprint 2 · First real learners"><ul><li>NFSP on top of DQN</li><li>Rated against PPO and the bots</li><li>Behaviour profile vs PPO's</li></ul><span class="out">hands to <b>B</b>: DQN + NFSP for mixed tables</span></div>
+  <div class="cell" style="--k:var(--c)" data-s="Sprint 3 · Comparison &amp; co-training"><ul><li>DQN + NFSP at mixed tables with PPO, tags on</li><li>Runs one co-training condition, 2 seeds</li><li>Rainbow parts only if time allows</li></ul><span class="out">delivers: <b>all non-PPO agents</b></span></div>
 
   <div class="goalrow">
     <div class="goal"><b>Demo:</b> heuristic beats random; runner tests pass; DQN beats random</div>
@@ -182,7 +182,7 @@ class Learner(Protocol):
 
 <!-- ======================================================= SPRINT 1 -->
 <h2>Sprint 1 · Foundations</h2>
-<p><b>Goal:</b> everything needed to train exists and is tested, built side by side. Nobody waits on anybody: C trains DQN with its own small loop against bots, so it doesn't need the runner yet.</p>
+<p><b>Goal:</b> everything needed to train exists and is tested, built side by side. Nobody waits on anybody. C starts later than A and B, so it skips the throwaway loop the first version of this plan had and builds DQN straight onto the runner and <code>train.py</code>, which already exist.</p>
 <div class="sprint">
   <div class="task"><h4><i class="who" style="background:var(--a)"></i>A · Env &amp; eval</h4>
     <ul>
@@ -205,12 +205,22 @@ class Learner(Protocol):
     <dt>Unblocks</dt><dd>C moves DQN onto the runner in Sprint 2.</dd></dl></div>
   <div class="task"><h4><i class="who" style="background:var(--c)"></i>C · DQN, NFSP &amp; Rainbow</h4>
     <ul>
-      <li>Double DQN: Q-network, masked action choice, masked targets, target network.</li>
-      <li>Replay buffer storing next-state masks.</li>
-      <li>A small single-agent loop: DQN in one seat, bots in the others. Throwaway, just to train before the runner exists.</li>
+      <li>Double DQN in <code>marl/learners/dqn.py</code>: Q-network, masked action choice, masked targets, target network. Registered as <code>@register("dqn")</code>, the exact name in <code>TAG_NAMES</code>, so mixed tables tag it automatically.</li>
+      <li>Input size from <code>env_dims</code>: 148 since seat identity. Call <code>silence_tag_inputs</code> on the first layer, so tags it never trained on have no effect.</li>
+      <li>Replay buffer storing next-state masks (<code>marl/replay.py</code>).</li>
+      <li>Plug into <code>make_agent()</code> in <code>train.py</code>: same configs, logging, checkpoints and vs-random eval as PPO.</li>
+      <li>Short 2-player smoke test, then 4-player self-play: <b>2 seeds, default settings</b>, stop once the vs-random win rate is flat for ~5M moves (cap 30M).</li>
     </ul>
-    <dl><dt>Done when</dt><dd>2-player DQN beats random convincingly in that loop.</dd>
-    <dt>Unblocks</dt><dd>A working DQN to port in Sprint 2.</dd></dl></div>
+    <dl><dt>Done when</dt><dd>4-player DQN wins ≥ 0.80 vs 3 random players (PPO levels off at ~0.86), and its checkpoints load in <code>python -m marl.evaluate</code>.</dd>
+    <dt>Unblocks</dt><dd>A second algorithm for A's rating table; NFSP builds on it.</dd></dl></div>
+</div>
+<div class="callout"><b>What PPO's runs mean for lane C</b>
+  <ul style="margin:.3em 0 0;padding-left:1.1em">
+    <li><strong>Seeds matter about as much as settings.</strong> In a 14-run PPO sweep the 4 base seeds spread as widely as most single setting changes; only extreme settings were clearly worse. So no big DQN sweep: 2 seeds on defaults, plus one variant only if they disagree or stall.</li>
+    <li><strong>Learning levels off around 30M moves.</strong> PPO's 60M run gained nothing after 30M. A 30M run took ~3 h at 9 jobs per laptop (DQN's speed will differ).</li>
+    <li><strong>The bar is concrete:</strong> PPO wins ~0.86 vs 3 random players, and in a 4,000-game <code>evaluate.py</code> tournament every PPO run finished ahead of the heuristic bot on average (mean place 2.32–2.55 against its 2.73; it won 0.10 of games).</li>
+    <li><strong>Compare behaviour too, not just ratings:</strong> PPO shoots itself only when the shell is surely blank (92%), leans slightly towards the weakest opponent (~1.2–1.3×) and barely retaliates (~1.0). Does DQN play differently?</li>
+  </ul>
 </div>
 <div class="callout"><b>Sprint 1 demo</b>Heuristic beats random in a tournament with ratings. Runner tests pass and throughput is measured. DQN beats random. Merge all three lanes into <code>main</code>.</div>
 
@@ -236,12 +246,12 @@ class Learner(Protocol):
     <dt>Until the pool lands</dt><dd>Seat the latest PPO everywhere.</dd></dl></div>
   <div class="task"><h4><i class="who" style="background:var(--c)"></i>C · DQN, NFSP &amp; Rainbow</h4>
     <ul>
-      <li>Move DQN onto the runner as a Policy + Learner. Delete the throwaway loop.</li>
-      <li>NFSP: average-policy network, reservoir buffer, mixing parameter η.</li>
-      <li>First Rainbow upgrades on DQN: dueling network, 3-step returns. Keep each only if it beats the version before.</li>
-      <li>Self-play runs for DQN and NFSP on laptop C.</li>
+      <li>NFSP on top of DQN: average-policy network, reservoir buffer, mixing parameter η. Registered as <code>"nfsp"</code>; same <code>silence_tag_inputs</code> rule.</li>
+      <li>NFSP self-play, 2 seeds, same stopping rule as DQN. Switch DQN and NFSP onto A's opponent pool once <code>league.py</code> lands.</li>
+      <li>Tournament with <code>marl.evaluate</code>: DQN and NFSP against the best PPO (<code>base-s2</code>, warm-started to 148), the heuristic and random bots.</li>
+      <li>Behaviour profile for each from the same report (self-shot curve, weakest and leader targeting, retaliation), side by side with PPO's.</li>
     </ul>
-    <dl><dt>Done when</dt><dd>NFSP beats the heuristic bot. DQN and NFSP checkpoints load in A's tournament.</dd></dl></div>
+    <dl><dt>Done when</dt><dd>DQN and NFSP both finish ahead of the heuristic bot on mean place in A's tournament, with their behaviour profiles written up.</dd></dl></div>
 </div>
 <div class="callout"><b>Sprint 2 demo</b>A first rating table with PPO, DQN, NFSP snapshots and the bots, plus each one's behaviour profile.</div>
 
@@ -266,12 +276,12 @@ class Learner(Protocol):
     <dl><dt>Done when</dt><dd>Balanced and one-strong-player co-training runs complete with logs and checkpoints.</dd></dl></div>
   <div class="task"><h4><i class="who" style="background:var(--c)"></i>C · DQN, NFSP &amp; Rainbow</h4>
     <ul>
-      <li>Finish Rainbow: prioritised replay (smaller buffer, 100k), distributional output over −1…+1, noisy layers. One at a time, each checked against the last.</li>
-      <li>Hand Rainbow checkpoints to A by mid-sprint for the comparison.</li>
-      <li>Tune DQN, NFSP and Rainbow to the strength bar.</li>
-      <li>Run the extra-seeds co-training condition on laptop C.</li>
+      <li>DQN and NFSP join the mixed tables with PPO, starting from their Sprint 2 checkpoints. Tags switch on there, so each agent can tell which seat holds which algorithm.</li>
+      <li>Run one co-training condition on laptop C, 2 seeds. Behaviour effects show up as big gaps, so 2 seeds are enough; add a third only for a surprising result.</li>
+      <li>Watch who targets whom by algorithm over training: the emergent-behaviour signal.</li>
+      <li><b>If time allows:</b> Rainbow, one part at a time (dueling and 3-step returns first, then prioritised replay with a 100k buffer, distributional output over −1…+1, noisy layers), each kept only if it beats the version before on both seeds.</li>
     </ul>
-    <dl><dt>Done when</dt><dd>DQN, NFSP and Rainbow all meet the strength bar and load in A's tournament.</dd></dl></div>
+    <dl><dt>Done when</dt><dd>DQN and NFSP co-training runs complete with logs, checkpoints and per-algorithm targeting charts.</dd></dl></div>
 </div>
 <div class="callout"><b>Sprint 3 demo</b>Rating table across algorithms and the first emergent-behaviour charts: who gets targeted when someone leads, and how it changes over training.</div>
 
@@ -280,7 +290,7 @@ class Learner(Protocol):
 <div class="card scroll"><table>
   <tr><th>Risk</th><th>What it looks like</th><th>Guard</th></tr>
   <tr><td>Interface drift</td><td>Someone quietly changes <code>Transition</code> and another lane breaks</td><td>Changes to <code>types.py</code> need both other people's review</td></tr>
-  <tr><td>Input size change</td><td>Networks built for 65 inputs fail at 109</td><td>Always read the size from the env; A announces when 109 lands</td></tr>
+  <tr><td>Input size change</td><td>Networks built for 109 inputs fail at 148 (seat identity)</td><td>Always read the size from the env; upgrade old checkpoints with <code>marl.warmstart</code>; new learners call <code>silence_tag_inputs</code></td></tr>
   <tr><td>Runner bugs</td><td>Agents learn slowly or strangely, nothing crashes</td><td>Scripted-game tests in Sprint 1, run on every change</td></tr>
   <tr><td>League late in Sprint 2</td><td>B and C stuck on pure self-play</td><td>A ships a minimal pool in the first days of Sprint 2</td></tr>
   <tr><td>Strength mismatch</td><td>One algorithm far stronger skews the comparison</td><td>Same move budget, strength bar against bots before co-training</td></tr>
