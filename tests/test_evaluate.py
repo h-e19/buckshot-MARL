@@ -6,7 +6,8 @@ from collections import Counter
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import buckshot_env as B  # noqa: E402
-from marl.evaluate import Game, rate, schedule, table, tournament  # noqa: E402
+from marl.checkpoint import save_checkpoint  # noqa: E402
+from marl.evaluate import Game, load_players, rate, schedule, table, tournament  # noqa: E402
 from marl.learners.ppo import PPOPolicy  # noqa: E402
 from marl.policies.bots import HeuristicPolicy, RandomPolicy  # noqa: E402
 from marl.types import env_dims  # noqa: E402
@@ -53,3 +54,14 @@ def test_heuristic_out_rates_random():
     games = tournament([RandomPolicy(seed=0), HeuristicPolicy()], n_games=400, n_players=4)
     best = table(games, rate(games))[0]
     assert best["name"] == "heuristic" and best["win_rate"] > 0.3
+
+
+def test_checkpoints_are_named_after_their_run(tmp_path):
+    """Self-play checkpoints all train as "ppo-self": load_players must tell them apart."""
+    dims = env_dims(B.BuckshotMPEnv())
+    paths = [save_checkpoint(PPOPolicy("ppo-self", *dims, hidden=[8, 8]), str(tmp_path), f"{run}/ckpt", moves, *dims)
+             for run, moves in (("seed0", 100), ("seed1", 100), ("seed1", 200))]
+    players = load_players(paths + paths[:1], *dims)
+    assert [p.name for p in players] == ["seed0@100", "seed1@100", "seed1@200", "seed0@100#2"]
+    assert len(tournament(players, n_games=4, n_players=4)) == 4  # unique names: plays
+    assert [p.name for p in load_players(paths[:2], *dims)] == ["seed0", "seed1"]  # runs once each

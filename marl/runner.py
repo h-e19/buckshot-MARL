@@ -15,6 +15,8 @@ Seating
     The same object may appear more than once (e.g. [ppo, ppo, rnd, rnd]).
     seater=league.seat         called with the seats at every new game, returns
                                {seat: policy}; `policies` is then ignored
+    At mixed tables each seat is tagged in the observation with who sits
+    there (seat_tags); in self-play tags stay off.
 
 Assumption about the env: rewards arrive only when a seat's game ends (rank
 reward), and last() returns that total. tests/test_runner.py checks it.
@@ -25,6 +27,15 @@ import numpy as np
 
 import buckshot_env as B
 from marl.types import Transition
+
+
+def seat_tags(seating):
+    """Reset options telling each seat who sits where: the policy's `tag` if it has one,
+    else its algo ("ppo", "dqn", "random", ...); frozen = not learning."""
+    return {
+        "tags": {s: getattr(p, "tag", None) or getattr(p, "algo", None) for s, p in seating.items()},
+        "frozen": {s: not getattr(p, "learning", False) for s, p in seating.items()},
+    }
 
 
 @dataclass
@@ -105,17 +116,22 @@ class Runner:
     # ----------------------------------------------------------------- private
     def _new_game(self, g):
         env = self.envs[g]
-        env.reset(seed=int(self.rng.integers(2**31)))
+        game_seed = int(self.rng.integers(2**31))
         self.game_ids[g] = self.next_game_id
         self.next_game_id += 1
         seats = env.possible_agents
         if self.seater is not None:
             self.seating[g] = dict(self.seater(seats))
+            mixed = len({id(p) for p in self.seating[g].values()}) > 1
         else:
             pols = self.policies * len(seats) if len(self.policies) == 1 else list(self.policies)
             if self.shuffle:
                 pols = [pols[i] for i in self.rng.permutation(len(pols))]
             self.seating[g] = dict(zip(seats, pols))
+            mixed = len(self.policies) > 1
+        # Self-play: every seat is the same learner, so a tag would say nothing. Leave tags
+        # off there; they matter (and get learned) only at mixed tables.
+        env.reset(seed=game_seed, options=seat_tags(self.seating[g]) if mixed else None)
         self.pending[g] = {}
         self.cut[g] = False
         self._advance(g)

@@ -96,3 +96,29 @@ def test_one_act_call_per_policy_per_tick():
     r = Runner([Counting(seed=0)], n_games=32, seed=0)
     r.run(10)
     assert calls == [32] * 10
+
+
+def tags_seen(obs):
+    """Which TAG_NAMES (and frozen bits) the acting seat sees on the 3 other seats."""
+    t = obs[-B.TAG_OBS:].reshape(B.SEATS - 1, B.TAG_PER_SEAT)
+    return [(B.TAG_NAMES[int(np.argmax(row[:-1]))] if row[:-1].any() else None, bool(row[-1])) for row in t]
+
+
+def test_mixed_table_is_tagged_and_selfplay_is_not():
+    learner = learning_random("learner", 4)
+    learner.tag = "ppo"                      # a policy may name its tag; else its algo is used
+    others = [RandomPolicy(name=f"bot{i}", seed=i) for i in range(3)]
+    _, out, _ = collect([learner] + others, ticks=200)
+    for t in out["learner"][:50]:
+        assert sorted(tags_seen(t.obs)) == [("random", True)] * 3
+
+    _, out, _ = collect([learning_random("self", 1)], ticks=200)
+    assert not any(t.obs[-B.TAG_OBS:].any() for t in out["self"])
+
+
+def test_learning_copies_are_tagged_unfrozen():
+    a = learning_random("a", 1)
+    _, out, _ = collect([a, a, RandomPolicy(name="r1", seed=2), RandomPolicy(name="r2", seed=3)], ticks=300)
+    seen = {tuple(sorted(tags_seen(t.obs))) for t in out["a"]}
+    # "a" is a RandomPolicy whose algo is "random"; it learns, so its copy is not frozen
+    assert seen == {(("random", False), ("random", True), ("random", True))}

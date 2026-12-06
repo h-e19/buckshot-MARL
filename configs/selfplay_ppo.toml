@@ -13,6 +13,7 @@ eval_every = 250_000
 eval_games = 400           # vs 3 random players; a random player wins 25%
 wandb = false              # true once the shared W&B project exists
 wandb_project = "buckshot-marl"
+# init_from = "runs/<run>-v3/ckpt/<checkpoint>"  # start from a (warm-started) checkpoint
 
 [env]
 n_players = 4

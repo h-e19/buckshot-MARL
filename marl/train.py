@@ -93,6 +93,11 @@ def main(argv=None):
 
     obs_dim, n_actions = env_dims(B.BuckshotMPEnv(n_players=envc["n_players"]))
     policy, learner = make_agent(algo, f"{algo}-self", obs_dim, n_actions, algo_cfg)
+    if run.get("init_from"):  # continue from a checkpoint, e.g. one upgraded by marl.warmstart
+        from marl.checkpoint import load_checkpoint
+        src = load_checkpoint(run["init_from"], obs_dim, n_actions)
+        policy.net.load_state_dict(src.net.state_dict())  # same algo and hidden sizes required
+        print(f"initialised from {run['init_from']}", flush=True)
     league_cfg = cfg.get("league", {})
     league = League.from_config(league_cfg, [policy], seed=run["seed"])
     runner = Runner([policy], n_games=envc["n_games"], n_players=envc["n_players"],

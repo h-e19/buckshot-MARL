@@ -24,6 +24,19 @@ def masked_logits(logits: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
     return torch.where(mask.bool(), logits, torch.full_like(logits, MASKED))
 
 
+def silence_tag_inputs(first: nn.Linear):
+    """Zero the first layer's weights from the seat-tag inputs (the last TAG_OBS numbers).
+
+    A tag the network never trained against then has no effect, instead of a
+    random one. Its weights grow only from games where that tag appears.
+    Every learner should call this on its first layer.
+    """
+    import buckshot_env as B
+    if first.in_features == B.OBS_LEN:
+        with torch.no_grad():
+            first.weight[:, B.OBS_LEN - B.TAG_OBS:] = 0.0
+
+
 class ActorCritic(nn.Module):
     """Shared trunk, two heads: action scores (policy) and 'how well do I finish from here' (value)."""
 
@@ -31,6 +44,7 @@ class ActorCritic(nn.Module):
         super().__init__()
         self.trunk = mlp([obs_dim, *hidden], out_gain=np.sqrt(2))
         self.trunk.append(nn.ReLU())
+        silence_tag_inputs(self.trunk[0])
         self.pi = mlp([hidden[-1], n_actions], out_gain=0.01)  # near-uniform at the start
         self.v = mlp([hidden[-1], 1], out_gain=1.0)
 

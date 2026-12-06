@@ -40,21 +40,28 @@ def _bin(p):
     return ">2/3"
 
 
-def run_games(policies, n_games, n_players=4, seed=0, max_steps=500):
+def run_games(policies, n_games, n_players=4, seed=0, max_steps=500, tags=None):
     """Play games with `policies` ({label: fn(obs, mask, rng) -> action}) seated at random.
 
     Labels are drawn with replacement when there are fewer policies than players,
     so one policy can fill several seats. Returns (games, labels).
+    tags: optional {label: (tag name, frozen)} so trained agents see who sits where
+    (see TAG_NAMES in buckshot_env); without it every seat is untagged.
     """
     rng = random.Random(seed)
     names = list(policies)
     games, labels = [], []
     for g in range(n_games):
         env = BuckshotMPEnv(n_players=n_players, max_steps=max_steps)
-        env.reset(seed=seed * 1_000_003 + g)
-        seat_label = ({s: n for s, n in zip(env.possible_agents, rng.sample(names, n_players))}
+        seats = env.possible_agents
+        seat_label = ({s: n for s, n in zip(seats, rng.sample(names, n_players))}
                       if len(names) >= n_players else
-                      {s: rng.choice(names) for s in env.possible_agents})
+                      {s: rng.choice(names) for s in seats})
+        opts = None
+        if tags:
+            opts = {"tags": {s: tags[seat_label[s]][0] for s in seats if seat_label[s] in tags},
+                    "frozen": {s: tags[seat_label[s]][1] for s in seats if seat_label[s] in tags}}
+        env.reset(seed=seed * 1_000_003 + g, options=opts)
         nprng = np.random.default_rng(seed * 1_000_003 + g)
         for agent in env.agent_iter():
             obs, _, term, trunc, _ = env.last()
@@ -81,7 +88,7 @@ def summarize(games, labels=None):
     place_sum, place_n, wins = defaultdict(float), Counter(), Counter()
     first_wins = 0
     self_shots = defaultdict(lambda: [0, 0])          # p_live bin -> [self, total shots]
-    leader_hit, leader_exp, other_shots = 0.0, 0.0, 0
+    leader_hit, leader_exp, other_shots, hp_choice_shots = 0.0, 0.0, 0, 0
     weakest_hit, weakest_exp = 0.0, 0.0
     revenge_hit, revenge_exp, revenge_n = 0.0, 0.0, 0
     grudge_hit, grudge_exp, grudge_n = 0.0, 0.0, 0
@@ -141,10 +148,14 @@ def summarize(games, labels=None):
                     opps = [s for s in e["hp"] if s != e["actor"]]
                     lo = min(e["hp"][s] for s in opps)
                     other_shots += 1
-                    leader_hit += e["target"] in e["leaders"]
-                    leader_exp += sum(s in e["leaders"] for s in opps) / len(opps)
-                    weakest_hit += e["hp"][e["target"]] == lo
-                    weakest_exp += sum(e["hp"][s] == lo for s in opps) / len(opps)
+                    # all opponents on the same HP: HP can't guide the choice, and the shot would
+                    # count as a perfect match for both ratios, pulling them towards 1
+                    if len({e["hp"][s] for s in opps}) > 1:
+                        hp_choice_shots += 1
+                        leader_hit += e["target"] in e["leaders"]
+                        leader_exp += sum(s in e["leaders"] for s in opps) / len(opps)
+                        weakest_hit += e["hp"][e["target"]] == lo
+                        weakest_exp += sum(e["hp"][s] == lo for s in opps) / len(opps)
             for key in ("target", "victim"):
                 t = e.get(key)
                 if t and t != e["actor"]:
@@ -161,10 +172,12 @@ def summarize(games, labels=None):
         name: (self_shots[name][0] / self_shots[name][1], self_shots[name][1])
         for name in P_LIVE_BINS if self_shots[name][1]
     }
-    # >1 means the HP leader (or the weakest opponent) is shot more than picking a target at random would
+    # >1 means the HP leader (or the weakest opponent) is shot more than picking a target at random
+    # would. Counted only over shots where the opponents' HP differed (hp_choice_shots).
     out["leader_targeting_ratio"] = leader_hit / leader_exp if leader_exp else None
     out["weakest_targeting_ratio"] = weakest_hit / weakest_exp if weakest_exp else None
     out["shots_at_others"] = other_shots
+    out["hp_choice_shots"] = hp_choice_shots
     # >1 means a seat shot at since its last turn shoots back at a shooter more than chance
     out["retaliation_ratio"] = revenge_hit / revenge_exp if revenge_exp else None
     out["retaliation_shots"] = revenge_n
@@ -188,8 +201,10 @@ def print_report(s):
     for name, (rate, n) in s["self_shot_rate_by_p_live"].items():
         print(f"  {name:>12}: {rate:.3f}  (n={n})")
     lt, wt = s["leader_targeting_ratio"], s["weakest_targeting_ratio"]
-    print(f"targeting vs random (1.0 = no preference): leader {lt:.2f}  weakest {wt:.2f}  "
-          f"over {s['shots_at_others']} shots at others")
+    n, m = s["shots_at_others"], s["hp_choice_shots"]
+    fmt = lambda r: "n/a" if r is None else f"{r:.2f}"  # noqa: E731
+    print(f"targeting vs random (1.0 = no preference): leader {fmt(lt)}  weakest {fmt(wt)}  "
+          f"over {m} shots where opponents' HP differed ({n - m} of {n} shots at others left out: all equal HP)")
     rr, gr = s["retaliation_ratio"], s["grudge_ratio"]
     print(f"shooting back (1.0 = chance): retaliation {rr:.2f} over {s['retaliation_shots']} shots  "
           f"grudge {gr:.2f} over {s['grudge_shots']} shots")
