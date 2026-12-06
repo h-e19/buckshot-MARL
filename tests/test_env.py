@@ -252,6 +252,22 @@ def test_retaliation_and_grudge_by_hand():
     assert s["grudge_shots"] == 1 and s["grudge_ratio"] == 0.0
 
 
+def test_targeting_ratios_skip_shots_with_equal_hp():
+    def shot(t, actor, target, hp):
+        top = max(hp.values())
+        return {"type": "action", "t": t, "actor": actor, "kind": "shoot", "target": target, "item": None,
+                "victim": None, "hp": hp, "leaders": [s for s in hp if hp[s] == top], "p_live": 1.0}
+    tied = {"p0": 3, "p1": 3, "p2": 3, "p3": 3}
+    mixed = {"p0": 3, "p1": 1, "p2": 2, "p3": 4}   # from p0: p1 weakest, p3 leader
+    game = [{"type": "start", "first": "p0"}] + [shot(t, "p0", "p2", tied) for t in range(1, 10)] + [
+        shot(10, "p0", "p1", mixed), shot(11, "p0", "p1", mixed)]
+    s = behavior.summarize([game])
+    assert s["shots_at_others"] == 11 and s["hp_choice_shots"] == 2
+    # only the two mixed shots count: both hit the weakest (chance 1/3), never the leader
+    assert abs(s["weakest_targeting_ratio"] - 3.0) < 1e-9 and s["leader_targeting_ratio"] == 0.0
+    # with tied shots counted, 9 "perfect matches" would have pulled this to (9 + 2) / (9 + 2/3) = 1.14
+
+
 def test_retaliation_ratio_finds_a_vengeful_policy():
     """A policy reading 'shot me' from the recent-events block shows up above chance."""
     def vengeful(obs, mask, rng):

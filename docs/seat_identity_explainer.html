@@ -249,7 +249,7 @@ python -m marl.train configs/selfplay_ppo.toml --set run.init_from="runs/lap1-ni
   <tr><td>Upgraded <code>base-s2</code> vs 3 random players, before any new training (400 games)</td><td class="num">0.885 win rate (a fresh net: ~0.25)</td></tr>
   <tr><td>40k moves of training from the upgraded checkpoint</td><td class="num">value loss ~0.06, explained variance ~0.4: picks up where the night run left off</td></tr>
   <tr><td>Speed of the env alone, random play</td><td class="num">~4.3k vs ~5.0k moves/s, 10–15% slower (measured while the second batch ran; training is mostly network time, so the hit there is smaller)</td></tr>
-  <tr><td>Test suite</td><td class="num">46 passed (memory, tags, runner tagging, warm start)</td></tr>
+  <tr><td>Test suite</td><td class="num">63 passed (memory, tags, runner tagging, warm start, plus the rest of the suite)</td></tr>
 </table></div>
 <p class="muted">The second-night jobs started before this change, so they produce 109-input checkpoints too. Upgrade them the same way when they finish.</p>
 
