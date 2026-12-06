@@ -176,7 +176,7 @@ footer{margin-top:60px;font-size:.85rem;color:var(--muted)}
 <p class="intro">A label per seat saying what kind of agent it is, filled in by the Runner.</p>
 
 <p>Each other seat gets 9 numbers: a <b>one-hot</b> (a row of zeros with a single 1) over the agent types, plus a <b>frozen bit</b> that is 1 when that seat doesn't learn (a past snapshot or a bot).</p>
-<pre><code>TAG_NAMES = ["ppo", "dqn", "nfsp", "rainbow", "random", "heuristic", "spare1", "spare2"]
+<pre><code>TAG_NAMES = ["ppo", "dqn", "nfsp", "rainbow", "random", "heuristic", "tit_for_tat", "spare2"]
 <span class="c"># a seat holding a frozen random bot:  0 0 0 0 1 0 0 0 | 1</span>
 <span class="c"># a seat holding a learning DQN:       0 1 0 0 0 0 0 0 | 0</span>
 <span class="c"># an empty seat or an untagged one:    all zeros</span></code></pre>

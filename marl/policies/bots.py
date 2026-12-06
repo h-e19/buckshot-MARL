@@ -2,14 +2,16 @@
 
 RandomPolicy is the reference implementation of the Policy contract and the
 first baseline opponent. HeuristicPolicy plays by fixed rules and is the
-baseline every learner has to beat.
+baseline every learner has to beat. TitForTatPolicy is the heuristic that
+shoots back, for testing whether learners respond to retaliation.
 """
 import json
 import os
 
 import numpy as np
 
-from buckshot_env import (CIGS, GLASS, INVERT, MAX_SHELLS, PER_PLAYER_OBS, PHONE, SAW, SEATS,
+from buckshot_env import (BASE_OBS, CIGS, GLASS, INVERT, MAX_SHELLS, MEM_SHOT_ME, MEMORY_PER_SEAT,
+                          OBS_V2, PER_PLAYER_OBS, PHONE, RECENT_PER_SEAT, SAW, SEATS, SHOT_ME,
                           STEALABLE, UNTARGETED)
 from marl.checkpoint import register
 
@@ -20,6 +22,8 @@ A_STEAL = A_JAM + SEATS - 1
 # observation layout, as in BuckshotMPEnv.observe
 PUB = SEATS * PER_PLAYER_OBS        # live left, blanks left, inverted, sawed, clockwise
 KNOWN = PUB + 5                     # MAX_SHELLS slots: -1 unknown, 0 blank, 1 live
+RECENT = BASE_OBS                   # per other seat, since my last turn: RECENT_PER_SEAT counts
+MEMORY = OBS_V2                     # per other seat, this game: MEMORY_PER_SEAT counts
 
 
 @register("random")
@@ -131,3 +135,40 @@ class HeuristicPolicy:
     def load(cls, path):
         with open(os.path.join(path, "heuristic.json"), encoding="utf-8") as f:
             return cls(**json.load(f))
+
+
+@register("tit_for_tat")
+class TitForTatPolicy(HeuristicPolicy):
+    """The heuristic bot, except that it shoots back.
+
+    Whenever the heuristic would shoot or jam an opponent, it aims instead at
+    whoever shot at it since its last turn; failing that, at whoever has shot at
+    it most this game (ties: the one who did so more this game, then the nearest).
+    Until someone shoots at it, it plays exactly like the heuristic. A learner
+    seated with it can find out whether leaving it alone pays.
+    """
+
+    def __init__(self, name: str = "tit_for_tat"):
+        super().__init__(name)
+
+    @staticmethod
+    def attacker(o, m):
+        """Offset (1..3) of the living opponent to shoot back at, or None if nobody has shot at us."""
+        opps = [off for off in range(1, SEATS) if m[off]]
+        recent = {off: o[RECENT + (off - 1) * RECENT_PER_SEAT + SHOT_ME] for off in opps}
+        game = {off: o[MEMORY + (off - 1) * MEMORY_PER_SEAT + MEM_SHOT_ME] for off in opps}
+        for counts in (recent, game):
+            if opps and max(counts.values()) > 0:
+                return max(opps, key=lambda off: (counts[off], game[off]))
+        return None
+
+    def _pick(self, o, m):
+        a = super()._pick(o, m)
+        t = self.attacker(o, m)
+        if t is None:
+            return a
+        if 1 <= a < SEATS:                               # shooting an opponent
+            return t
+        if A_JAM <= a < A_STEAL and m[A_JAM + t - 1]:    # jamming an opponent
+            return A_JAM + t - 1
+        return a
