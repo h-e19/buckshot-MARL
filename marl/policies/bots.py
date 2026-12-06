@@ -9,14 +9,15 @@ import os
 
 import numpy as np
 
-from buckshot_env import (CIGS, GLASS, INVERT, MAX_SHELLS, PER_PLAYER_OBS, PHONE, SAW, SEATS,
-                          STEALABLE, UNTARGETED)
+from buckshot_env import (BEER, CIGS, GLASS, INVERT, MAX_SHELLS, MEM_SHOT_ME, MEMORY_PER_SEAT, OBS_V2,
+                          PER_PLAYER_OBS, PHONE, REMOTE, SAW, SEATS, STEALABLE, UNTARGETED)
 from marl.checkpoint import register
 
 # action layout, as in BuckshotMPEnv.__init__
 A_ITEM = SEATS
 A_JAM = A_ITEM + len(UNTARGETED)
 A_STEAL = A_JAM + SEATS - 1
+A_STEAL_JAM = A_STEAL + (SEATS - 1) * len(STEALABLE)
 # observation layout, as in BuckshotMPEnv.observe
 PUB = SEATS * PER_PLAYER_OBS        # live left, blanks left, inverted, sawed, clockwise
 KNOWN = PUB + 5                     # MAX_SHELLS slots: -1 unknown, 0 blank, 1 live
@@ -130,4 +131,244 @@ class HeuristicPolicy:
     @classmethod
     def load(cls, path):
         with open(os.path.join(path, "heuristic.json"), encoding="utf-8") as f:
+            return cls(**json.load(f))
+
+
+PLUS_DEFAULTS = dict(
+    # Chosen by playing ~50 variants, 3,000 games each, in one seat against trained PPO and DQN
+    # (marl/policies/bots.py history and docs/sprints.html have the numbers).
+    self_below=0.2,         # shoot self when the chamber is live with less than this chance...
+    self_below_hp1=0.2,     # ...or less than this at 1 HP, where a live shell kills
+    beer_from=0.25,         # with beer and p_live in [beer_from, beer_to): rack the shell instead
+    beer_to=0.6,
+    saw_from=0.5,           # saw before shooting an opponent when p_live >= this
+    invert_below=0.5,       # invert an unknown chamber when p_live < this, then shoot an opponent
+    invert_blank=True,      # invert a known blank and shoot (False: shoot self on it, keeping the turn)
+    phone_sure=False,       # on a sure live shell, use the phone first (it informs my next turn)
+    jam="target",           # whom to jam: target (whoever I'm about to shoot, so they can't hit back
+                            # next turn), strongest (most HP), next (who acts after me), threat, none
+    jam_when="unsure",      # strongest/next/threat only: unsure = when the chamber is unknown,
+                            # always = also before a sure shot
+    defend_hp=0,            # at this HP or less, and the weakest at the table: jam whoever acts next
+                            # before ending the turn (0 = off)
+    remote="none",          # none, or away: flip direction when the next actor is the bigger threat
+    target="score",         # opponent to shoot once kills are taken: score (the w_* weights below),
+                            # weakest, threat, hostile (whoever has shot at me most), weakest_hostile,
+                            # mixed (sure shells: weakest; unsure ones: most hostile)
+    w_hp=1.0,               # score: per HP the target is below the healthiest opponent
+    w_late=0.6,             # score: for acting late (0 = acts right after me, 1 = acts last): a late
+                            # target can't hit back before the others have had their turn
+    w_host=0.5,             # score: per shot the target has aimed at me this game
+    steal_cigs=True, steal_beer=False, steal_inverter=True, steal_jam=True,
+)
+
+
+@register("heuristic_plus")
+class HeuristicPlusPolicy(HeuristicPolicy):
+    """The heuristic bot, made stronger. Sits in the heuristic tag slot (tag = "heuristic").
+
+    First match wins, every rule reading only the agent's own observation:
+     1. a saw is on the gun: shoot the chosen opponent
+     2. hurt: smoke, or steal cigs
+     3. chamber unknown: glass, or steal glass
+     4. sure blank: invert it (own or stolen) and shoot, else shoot self (keeps the turn)
+     5. sure live: shoot an opponent (below)
+     6. still unsure: phone (only when it can reveal something), invert a likely blank, rack a
+        middling shell with beer (a risk-free shoot-self), shoot self on a very likely blank,
+        otherwise shoot an opponent, sawing first from 50% live
+    Shooting an opponent: take any kill on offer (sawing when that makes it one, never sawing
+    for overkill); otherwise pick by score: low HP, acting late in the turn order (can't hit back
+    soon), and having shot at me already (no new enemy). Then jam that target, so it can't hit back
+    on its next turn, and shoot. Every rule is a setting in PLUS_DEFAULTS, so variants with a
+    personality can be built from the same base.
+    """
+    tag = "heuristic"
+
+    def __init__(self, name: str = "heuristic_plus", **params):
+        super().__init__(name)
+        unknown = set(params) - set(PLUS_DEFAULTS)
+        if unknown:
+            raise ValueError(f"unknown settings {sorted(unknown)}")
+        self.params = {**PLUS_DEFAULTS, **params}
+
+    # --- reading the observation (offsets are seats clockwise from me; 0 = me)
+    @staticmethod
+    def _hp(o, off):
+        return o[off * PER_PLAYER_OBS]
+
+    @staticmethod
+    def _inv(o, off, k):
+        return o[off * PER_PLAYER_OBS + 4 + k]
+
+    @classmethod
+    def _threat(cls, o, off):
+        items = o[off * PER_PLAYER_OBS + 4: (off + 1) * PER_PLAYER_OBS].sum()
+        return cls._hp(o, off) + 0.5 * items + 2 * (cls._inv(o, off, SAW) > 0)
+
+    @staticmethod
+    def _hostility(o, off):
+        """Shots this seat has aimed at me this game (game memory)."""
+        return o[OBS_V2 + (off - 1) * MEMORY_PER_SEAT + MEM_SHOT_ME]
+
+    @staticmethod
+    def _order(o, clockwise):
+        return [1, 2, 3] if clockwise else [3, 2, 1]
+
+    @classmethod
+    def _next_actor(cls, o, opps, clockwise):
+        """Who plays after me in this direction: first living seat that is not jammed."""
+        for off in cls._order(o, clockwise):
+            if off in opps and not o[off * PER_PLAYER_OBS + 2]:
+                return off
+        return None
+
+    def _pick(self, o, m):
+        P = self.params
+        item = lambda k: A_ITEM + UNTARGETED.index(k)  # noqa: E731
+
+        def steal(k):
+            ways = [A_STEAL + j * len(STEALABLE) + STEALABLE.index(k) for j in range(SEATS - 1)]
+            ways = [a for a in ways if m[a]]
+            return ways[0] if ways else None
+
+        def has(k):
+            return bool(m[item(k)])
+
+        hp = [self._hp(o, off) for off in range(SEATS)]
+        opps = [off for off in range(1, SEATS) if m[off]]
+        if not opps:
+            return 0
+        p = self.p_live(o)
+        sawed = bool(o[PUB + 3])
+        n_shells = o[PUB] + o[PUB + 1]
+        clockwise = bool(o[PUB + 4])
+        can_saw = not sawed and (has(SAW) or steal(SAW) is not None)
+
+        def target(dmg):
+            """Kills first (the biggest threat among them), then by the target setting."""
+            kills = [off for off in opps if hp[off] <= dmg]
+            if kills:
+                return max(kills, key=lambda off: (hp[off], self._threat(o, off)))
+            if P["target"] == "score":
+                order = [off for off in self._order(o, clockwise) if off in opps]
+                late = {off: i / max(len(order) - 1, 1) for i, off in enumerate(order)}
+                top = max(hp[off] for off in opps)
+                return max(opps, key=lambda off: (P["w_hp"] * (top - hp[off]) + P["w_late"] * late[off]
+                                                  + P["w_host"] * self._hostility(o, off), -hp[off]))
+            if P["target"] == "mixed":
+                if p == 1:
+                    return min(opps, key=lambda off: (hp[off], -self._hostility(o, off)))
+                return max(opps, key=lambda off: (self._hostility(o, off), -hp[off]))
+            if P["target"] == "threat":
+                return max(opps, key=lambda off: (self._threat(o, off), -hp[off]))
+            if P["target"] == "hostile":
+                return max(opps, key=lambda off: (self._hostility(o, off), -hp[off]))
+            if P["target"] == "weakest_hostile":
+                return min(opps, key=lambda off: (hp[off], -self._hostility(o, off)))
+            return min(opps, key=lambda off: (hp[off], -self._threat(o, off)))
+
+        def shoot_opponent(allow_saw):
+            dmg = 2 if (sawed or (allow_saw and can_saw)) else 1
+            t = target(dmg)
+            if allow_saw and not sawed and can_saw and hp[t] > 1:   # no overkill
+                if has(SAW):
+                    return item(SAW)
+                return steal(SAW)
+            sure_kill = p == 1 and hp[t] <= dmg
+            if hp[0] <= P["defend_hp"] and hp[0] <= min(hp[off] for off in opps):
+                nxt = self._next_actor(o, opps, clockwise)
+                if nxt is not None and not (sure_kill and nxt == t) and (a := jam(only=nxt)) is not None:
+                    return a
+            if P["jam"] == "target" and not sure_kill and (a := jam(only=t)) is not None:
+                return a
+            if P["remote"] == "away" and has(REMOTE):
+                here, there = (self._next_actor(o, opps, clockwise), self._next_actor(o, opps, not clockwise))
+                if here is not None and there is not None and here != there \
+                        and self._threat(o, here) > self._threat(o, there) + 1:
+                    return item(REMOTE)
+            return t
+
+        def jam(only=None):
+            if only is None and P["jam"] in ("none", "target"):
+                return None
+            if only is not None:
+                order = [only]
+            elif P["jam"] == "next":
+                who = self._next_actor(o, opps, clockwise)
+                order = [who] if who is not None else []
+            elif P["jam"] == "threat":
+                order = sorted(opps, key=lambda off: -self._threat(o, off))
+            else:
+                order = sorted(opps, key=lambda off: -hp[off])
+            for off in order:
+                if m[A_JAM + off - 1]:
+                    return A_JAM + off - 1
+                if P["steal_jam"]:
+                    for j in range(SEATS - 1):
+                        if m[A_STEAL_JAM + j * (SEATS - 1) + off - 1]:
+                            return A_STEAL_JAM + j * (SEATS - 1) + off - 1
+            return None
+
+        # 1. a saw is on: commit to the shot
+        if sawed:
+            return shoot_opponent(False)
+        # 2. heal
+        if hp[0] < o[1]:
+            if has(CIGS):
+                return item(CIGS)
+            if P["steal_cigs"] and (a := steal(CIGS)) is not None:
+                return a
+        # 3. look
+        if 0 < p < 1:
+            if has(GLASS):
+                return item(GLASS)
+            if (a := steal(GLASS)) is not None:
+                return a
+        # 4. sure blank
+        if p == 0:
+            if P["invert_blank"]:
+                if has(INVERT):
+                    return item(INVERT)
+                if P["steal_inverter"] and (a := steal(INVERT)) is not None:
+                    return a
+            return 0
+        # 5. sure live
+        if p == 1:
+            if P["jam_when"] == "always" and (a := jam()) is not None:
+                return a
+            if P["phone_sure"] and has(PHONE) and n_shells > 2:
+                return item(PHONE)
+            return shoot_opponent(True)
+        # 6. unsure
+        if (a := jam()) is not None:
+            return a
+        if has(PHONE) and n_shells > 2:
+            return item(PHONE)
+        if p < P["invert_below"] and has(INVERT):
+            return item(INVERT)
+        if P["beer_from"] <= p < P["beer_to"]:
+            if has(BEER):
+                return item(BEER)
+            if P["steal_beer"] and (a := steal(BEER)) is not None:
+                return a
+        bar = P["self_below_hp1"] if hp[0] <= 1 else P["self_below"]
+        if p < bar:
+            return 0
+        return shoot_opponent(p >= P["saw_from"])
+
+    def act(self, obs, mask, explore=True):
+        obs, mask = np.asarray(obs), np.asarray(mask)
+        actions = []
+        for o, m in zip(obs, mask):
+            a = self._pick(o, m)
+            actions.append(a if a is not None and m[a] else super()._pick(o, m))
+        return np.array(actions, dtype=np.int64), [{} for _ in range(len(mask))]
+
+    def save(self, path):
+        with open(os.path.join(path, "heuristic_plus.json"), "w", encoding="utf-8") as f:
+            json.dump({"name": self.name, **self.params}, f)
+
+    @classmethod
+    def load(cls, path):
+        with open(os.path.join(path, "heuristic_plus.json"), encoding="utf-8") as f:
             return cls(**json.load(f))
