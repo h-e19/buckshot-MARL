@@ -25,6 +25,7 @@ from openskill.models import PlackettLuce
 
 import behavior
 import buckshot_env as B
+import marl.learners.dqn  # noqa: F401  (registers "dqn")
 import marl.learners.ppo  # noqa: F401  (registers "ppo" so load_checkpoint can rebuild PPO checkpoints)
 from marl.checkpoint import load_checkpoint, read_meta
 from marl.policies.bots import HeuristicPolicy, RandomPolicy
