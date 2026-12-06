@@ -2,7 +2,9 @@
 
     python -m marl.train configs/selfplay_ppo.toml [--set run.total_moves=200000 ...]
 
-Self-play: one learning policy owns every seat. Logs to stdout and
+Self-play against a league: the learning policy, frozen snapshots of it and
+bots share the seats as set by the [league] table (marl/league.py); without
+one, the learning policy owns every seat. Logs to stdout and
 <store>/<run>/log.jsonl, and to W&B when run.wandb = true. Checkpoints go to
 <store>/<run>/ckpt/ in the shared format (marl/checkpoint.py).
 
@@ -20,6 +22,7 @@ import torch
 
 import buckshot_env as B
 from marl.checkpoint import save_checkpoint
+from marl.league import League
 from marl.policies.bots import RandomPolicy
 from marl.runner import Runner
 from marl.types import env_dims
@@ -95,8 +98,10 @@ def main(argv=None):
         src = load_checkpoint(run["init_from"], obs_dim, n_actions)
         policy.net.load_state_dict(src.net.state_dict())  # same algo and hidden sizes required
         print(f"initialised from {run['init_from']}", flush=True)
+    league_cfg = cfg.get("league", {})
+    league = League.from_config(league_cfg, [policy], seed=run["seed"])
     runner = Runner([policy], n_games=envc["n_games"], n_players=envc["n_players"],
-                    seed=run["seed"], max_steps=envc["max_steps"])
+                    seed=run["seed"], max_steps=envc["max_steps"], seater=league.seat)
 
     wb = None
     if run.get("wandb"):
@@ -125,6 +130,8 @@ def main(argv=None):
 
     moves, games, truncated, last_ckpt = 0, 0, 0, -1
     next_eval, next_ckpt = 0, run["checkpoint_every"]
+    snapshot_every = league_cfg.get("snapshot_every", 0)
+    next_snap = snapshot_every
     t0 = time.time()
     while moves < run["total_moves"]:
         if moves >= next_eval:
@@ -141,7 +148,11 @@ def main(argv=None):
             stats["games"] = games
             stats["truncated_games"] = truncated
             stats["moves_per_s"] = moves / max(time.time() - t0, 1e-9)
+            stats.update(league.stats())
             log({f"train/{k}" if "/" not in k else k: v for k, v in stats.items()})
+        if snapshot_every and moves >= next_snap:
+            league.snapshot(moves)
+            next_snap += snapshot_every
         if moves >= next_ckpt:
             checkpoint()
             next_ckpt += run["checkpoint_every"]
