@@ -56,9 +56,10 @@ class League:
     def from_config(cls, cfg: dict, learners, seed=0):
         """Build from a config's [league] table; a missing table means self-play with no bots."""
         from marl.policies.bots import (BullyPolicy, HeuristicPlusPolicy, HeuristicPolicy, KingslayerPolicy,
-                                        RandomPolicy, TitForTatPolicy)
+                                        RandomPolicy, SurvivorPolicy, TitForTatPolicy)
         makers = {"heuristic": HeuristicPolicy, "heuristic_plus": HeuristicPlusPolicy,
                   "tit_for_tat": TitForTatPolicy, "bully": BullyPolicy, "kingslayer": KingslayerPolicy,
+                  "survivor": SurvivorPolicy,
                   "random": lambda: RandomPolicy(seed=seed)}
         bots = [makers[b]() for b in cfg.get("bots", ["heuristic"])]
         league = cls(learners, bots, latest=cfg.get("latest", 1.0), past=cfg.get("past", 0.0),

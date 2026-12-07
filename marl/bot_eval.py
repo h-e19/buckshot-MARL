@@ -36,7 +36,7 @@ from marl.league import League
 from marl.runner import Runner
 from marl.types import env_dims
 
-DEFAULT_BOTS = ["heuristic_plus", "tit_for_tat", "bully", "kingslayer"]
+DEFAULT_BOTS = ["heuristic_plus", "tit_for_tat", "bully", "kingslayer", "survivor"]
 
 
 def candidates(paths):

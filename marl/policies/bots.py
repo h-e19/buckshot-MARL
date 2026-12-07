@@ -32,6 +32,7 @@ MEMORY = OBS_V2                     # per other seat, this game: MEMORY_PER_SEAT
 @register("random")
 class RandomPolicy:
     """Picks uniformly among legal actions."""
+    tag = None  # no tag slot: random seats show only their frozen bit (slot 4 went to survivor)
     learning = False
 
     def __init__(self, name: str = "random", seed: int | None = None):
@@ -435,3 +436,18 @@ class KingslayerPolicy(HeuristicPlusPolicy):
 
     def __init__(self, name: str = "kingslayer", **params):
         super().__init__(name, **{**KINGSLAYER, **params})
+
+
+SURVIVOR = dict(jam="threat", jam_when="always", defend_hp=2, self_below=0.4, self_below_hp1=0.3)
+
+
+@register("survivor")
+class SurvivorPolicy(HeuristicPlusPolicy):
+    """heuristic_plus that plays to stay alive: before every shot it jams the biggest threat at the
+    table (that seat loses its next turn), not the seat it shoots; when it is the weakest player on
+    2 HP or less it jams whoever acts next before ending its turn; and it shoots itself on a chamber
+    up to 40% live (30% on 1 HP), keeping its turn and hurting nobody, where heuristic_plus stops at 20%."""
+    tag = "survivor"
+
+    def __init__(self, name: str = "survivor", **params):
+        super().__init__(name, **{**SURVIVOR, **params})

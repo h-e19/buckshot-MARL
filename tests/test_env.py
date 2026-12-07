@@ -326,11 +326,11 @@ def test_memory_lasts_the_whole_game():
 
 def test_tags_say_who_sits_where():
     env = B.BuckshotMPEnv(n_players=3)
-    env.reset(seed=1, options={"tags": {"p0": "ppo", "p1": "dqn", "p2": "random"},
+    env.reset(seed=1, options={"tags": {"p0": "ppo", "p1": "dqn", "p2": "survivor"},
                                "frozen": {"p2": True}})
     t = tag_block(env, "p0")           # offsets +1 = p1, +2 = p2, +3 = empty seat
     assert t[0][B.TAG_NAMES.index("dqn")] == 1 and t[0].sum() == 1
-    assert t[1][B.TAG_NAMES.index("random")] == 1 and t[1][-1] == 1 and t[1].sum() == 2
+    assert t[1][B.TAG_NAMES.index("survivor")] == 1 and t[1][-1] == 1 and t[1].sum() == 2
     assert not t[2].any()
     t = tag_block(env, "p2")           # from p2: +1 = empty seat, +2 = p0, +3 = p1
     assert not t[0].any()
@@ -338,15 +338,18 @@ def test_tags_say_who_sits_where():
     assert t[2][B.TAG_NAMES.index("dqn")] == 1
     env.reset(seed=1)                  # no options: everyone untagged
     assert not tag_block(env, "p0").any()
+    env.reset(seed=1, options={"tags": {"p1": None}, "frozen": {"p1": True}})  # a nameless (random) seat
+    t = tag_block(env, "p0")
+    assert t[0][:-1].sum() == 0 and t[0][-1] == 1
 
 
 def test_tags_are_seat_relative():
     env = B.BuckshotMPEnv(n_players=4)
-    env.reset(seed=2, options={"tags": {"p0": "ppo", "p1": "dqn", "p2": "nfsp", "p3": "random"}})
+    env.reset(seed=2, options={"tags": {"p0": "ppo", "p1": "dqn", "p2": "nfsp", "p3": "survivor"}})
     for agent in env.seats:
         for off in range(1, B.SEATS):
             other = env._rel(agent, off)
-            want = {"p0": "ppo", "p1": "dqn", "p2": "nfsp", "p3": "random"}[other]
+            want = {"p0": "ppo", "p1": "dqn", "p2": "nfsp", "p3": "survivor"}[other]
             assert tag_block(env, agent)[off - 1][B.TAG_NAMES.index(want)] == 1
 
 
