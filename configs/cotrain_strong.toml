@@ -4,6 +4,8 @@
 # Each learner is seated as "latest", a frozen snapshot of any learner as "past", a bot as "bot";
 # tags are on, so every agent sees which algorithm (or bot) sits in each seat.
 
+# The init_from checkpoints are not on main: fetch branch a/s3-cotrain (it has all of them).
+
 [run]
 laptop = "lap1"            # change per laptop: lap1 / lap2 / lap3
 seed = 1                   # 1 and 2

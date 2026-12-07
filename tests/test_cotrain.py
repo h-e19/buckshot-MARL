@@ -85,9 +85,17 @@ def test_build_learner_rejects_wrong_algo(tmp_path):
 
 
 # ------------------------------------------------------------- end to end
-def test_cotrain_runs_with_equal_budgets(tmp_path):
+def test_cotrain_runs_with_equal_budgets(tmp_path, monkeypatch):
     budget = 6_000
-    os.chdir(ROOT)  # the config's init_from paths are relative to the repo root
+    os.chdir(ROOT)
+    real = cotrain.load_config
+
+    def from_scratch(*a):  # the starting checkpoints live on checkpoint branches, not main
+        cfg = real(*a)
+        for spec in cfg["learner"]:
+            spec.pop("init_from", None)
+        return cfg
+    monkeypatch.setattr(cotrain, "load_config", from_scratch)
     cotrain.main(["configs/cotrain_balanced.toml", "--set", f"run.store={json.dumps(str(tmp_path))}",
                   "run.name=t", f"run.moves_per_learner={budget}", "run.eval_every=4000",
                   "run.checkpoint_every=4000", "run.eval_games=8", "run.mixed_games=80", "run.threads=1",
