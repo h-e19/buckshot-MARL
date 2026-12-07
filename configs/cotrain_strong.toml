@@ -11,7 +11,7 @@ moves_per_learner = 5_000_000   # equal budget per learner; the run plays ~3x th
 threads = 4                # torch threads, shared by the three learners
 store = "runs"
 checkpoint_every = 1_000_000    # on the mean of the learners' move counts
-eval_every = 500_000
+eval_every = 1_000_000
 eval_games = 200           # per learner, vs 3 random players
 mixed_games = 600          # learners + bots table: place, aim matrix, grudge, retaliation
 wandb = false
@@ -19,13 +19,13 @@ wandb_project = "buckshot-marl"
 
 [env]
 n_players = 4
-n_games = 64
+n_games = 128              # games side by side; fastest on lap1 (2,770 moves/s vs 2,530 at 64)
 max_steps = 500
 
 [league]
-latest = 0.8               # the learners (spread to even out their move budgets)
+latest = 0.7               # the learners (spread to even out their move budgets)
 past = 0.1                 # frozen snapshots of any learner
-bot = 0.1
+bot = 0.2                  # 4 bots, ~5% of seats each: enough to learn a reply to each behaviour
 bots = ["heuristic_plus", "tit_for_tat", "bully", "kingslayer"]   # all strong; each in its own tag slot
 snapshot_every = 250_000   # every learner is frozen into the pool this often
 max_snapshots = 30         # shared by all learners: ~10 each

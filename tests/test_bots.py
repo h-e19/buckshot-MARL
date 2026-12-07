@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import buckshot_env as B  # noqa: E402
 from behavior import random_policy, run_games, summarize  # noqa: E402
 from marl.checkpoint import REGISTRY, load_checkpoint, save_checkpoint  # noqa: E402
-from marl.policies.bots import HeuristicPolicy, TitForTatPolicy  # noqa: E402
+from marl.policies.bots import A_JAM, HeuristicPlusPolicy, HeuristicPolicy, TitForTatPolicy  # noqa: E402
 from marl.runner import seat_tags  # noqa: E402
 from marl.types import Policy, env_dims  # noqa: E402
 
@@ -117,19 +117,28 @@ def test_tit_for_tat_registered_and_tagged():
     assert tag[B.TAG_NAMES.index("tit_for_tat")] == 1 and tag[-1] == 1
 
 
+def aimed_at(a):
+    """Opponent offset a shot or a jam goes to, else None."""
+    if 1 <= a < 4:
+        return a
+    if A_JAM <= a < A_JAM + 3:
+        return a - A_JAM + 1
+    return None
+
+
 def test_tit_for_tat_shoots_back():
     env = table()
     env.shells, env.pub_live, env.pub_blank = [1, 1], 2, 0
-    env.hp["p2"] = 2                   # the heuristic's pick: weakest opponent, at +2
+    env.hp["p2"] = 2
     tft = TitForTatPolicy()
-    assert move(env, tft) == move(env) == 2                      # nobody has shot at it yet
+    assert move(env, tft) == move(env, HeuristicPlusPolicy())   # nobody has shot at it yet
     env.memory["p0"]["p3"][B.MEM_SHOT_ME] = 2                    # p3 shot at it twice this game
     env.memory["p0"]["p1"][B.MEM_SHOT_ME] = 1
-    assert move(env, tft) == 3
+    assert aimed_at(move(env, tft)) == 3
     env.recent["p0"]["p1"][B.SHOT_ME] = 1                        # p1 shot at it since its last turn
-    assert move(env, tft) == 1
+    assert aimed_at(move(env, tft)) == 1
     env.hp["p1"] = 0                                             # dead attackers are skipped
-    assert move(env, tft) == 3
+    assert aimed_at(move(env, tft)) == 3
 
 
 def test_tit_for_tat_retaliates_in_play():
@@ -145,13 +154,13 @@ def test_tit_for_tat_retaliates_in_play():
             a = move(env, tft)
             hit_by = [off for off in range(1, 4)
                       if obs["action_mask"][off] and env.recent[agent][env._rel(agent, off)][B.SHOT_ME]]
-            if 1 <= a < 4 and hit_by:
-                assert a in hit_by
+            if aimed_at(a) is not None and hit_by:
+                assert aimed_at(a) in hit_by
                 shots += 1
             env.step(a)
     assert shots > 100
     games, labels = run_games({"tft": tft_fn, "random": random_policy}, 300, n_players=4, seed=0)
-    assert summarize(games, labels)["agents"]["tft"]["win_rate"] > 0.3  # still beats random
+    assert summarize(games, labels)["agents"]["tft"]["win_rate"] > 0.35  # beats random clearly (a random player wins 0.25)
 
 
 # --- heuristic_plus

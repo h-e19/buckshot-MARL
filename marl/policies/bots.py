@@ -140,43 +140,6 @@ class HeuristicPolicy:
             return cls(**json.load(f))
 
 
-@register("tit_for_tat")
-class TitForTatPolicy(HeuristicPolicy):
-    """The heuristic bot, except that it shoots back.
-
-    Whenever the heuristic would shoot or jam an opponent, it aims instead at
-    whoever shot at it since its last turn; failing that, at whoever has shot at
-    it most this game (ties: the one who did so more this game, then the nearest).
-    Until someone shoots at it, it plays exactly like the heuristic. A learner
-    seated with it can find out whether leaving it alone pays.
-    """
-
-    def __init__(self, name: str = "tit_for_tat"):
-        super().__init__(name)
-
-    @staticmethod
-    def attacker(o, m):
-        """Offset (1..3) of the living opponent to shoot back at, or None if nobody has shot at us."""
-        opps = [off for off in range(1, SEATS) if m[off]]
-        recent = {off: o[RECENT + (off - 1) * RECENT_PER_SEAT + SHOT_ME] for off in opps}
-        game = {off: o[MEMORY + (off - 1) * MEMORY_PER_SEAT + MEM_SHOT_ME] for off in opps}
-        for counts in (recent, game):
-            if opps and max(counts.values()) > 0:
-                return max(opps, key=lambda off: (counts[off], game[off]))
-        return None
-
-    def _pick(self, o, m):
-        a = super()._pick(o, m)
-        t = self.attacker(o, m)
-        if t is None:
-            return a
-        if 1 <= a < SEATS:                               # shooting an opponent
-            return t
-        if A_JAM <= a < A_STEAL and m[A_JAM + t - 1]:    # jamming an opponent
-            return A_JAM + t - 1
-        return a
-
-
 PLUS_DEFAULTS = dict(
     # Chosen by playing ~50 variants, 3,000 games each, in one seat against trained PPO and DQN
     # (marl/policies/bots.py history and docs/sprints.html have the numbers).
@@ -196,7 +159,7 @@ PLUS_DEFAULTS = dict(
                             # before ending the turn (0 = off)
     remote="none",          # none, or away: flip direction when the next actor is the bigger threat
     target="score",         # opponent to shoot once kills are taken: score (the w_* weights below),
-                            # weakest, threat, leader (most HP), hostile (whoever has shot at me most), weakest_hostile,
+                            # weakest, threat, leader (most HP), attacker (tit_for_tat), hostile (whoever has shot at me most), weakest_hostile,
                             # mixed (sure shells: weakest; unsure ones: most hostile)
     w_hp=1.0,               # score: per HP the target is below the healthiest opponent
     w_late=0.6,             # score: for acting late (0 = acts right after me, 1 = acts last): a late
@@ -249,6 +212,17 @@ class HeuristicPlusPolicy(HeuristicPolicy):
         return cls._hp(o, off) + 0.5 * items + 2 * (cls._inv(o, off, SAW) > 0)
 
     @staticmethod
+    def attacker(o, m):
+        """Offset (1..3) of the living opponent to shoot back at, or None if nobody has shot at us."""
+        opps = [off for off in range(1, SEATS) if m[off]]
+        recent = {off: o[RECENT + (off - 1) * RECENT_PER_SEAT + SHOT_ME] for off in opps}
+        game = {off: o[MEMORY + (off - 1) * MEMORY_PER_SEAT + MEM_SHOT_ME] for off in opps}
+        for counts in (recent, game):
+            if opps and max(counts.values()) > 0:
+                return max(opps, key=lambda off: (counts[off], game[off]))
+        return None
+
+    @staticmethod
     def _hostility(o, off):
         """Shots this seat has aimed at me this game (game memory)."""
         return o[OBS_V2 + (off - 1) * MEMORY_PER_SEAT + MEM_SHOT_ME]
@@ -288,7 +262,10 @@ class HeuristicPlusPolicy(HeuristicPolicy):
         can_saw = not sawed and (has(SAW) or steal(SAW) is not None)
 
         def target(dmg):
-            """Kills first (the biggest threat among them), then by the target setting."""
+            """Kills first (the biggest threat among them), then by the target setting.
+            target="attacker" (tit_for_tat) goes before kills: it always answers whoever shot it."""
+            if P["target"] == "attacker" and (t := self.attacker(o, m)) is not None:
+                return t
             kills = [off for off in opps if hp[off] <= dmg]
             if kills:
                 return max(kills, key=lambda off: (hp[off], self._threat(o, off)))
@@ -419,8 +396,22 @@ class HeuristicPlusPolicy(HeuristicPolicy):
             return cls(**json.load(f))
 
 
+@register("tit_for_tat")
+class TitForTatPolicy(HeuristicPlusPolicy):
+    """heuristic_plus that shoots back: whenever it shoots (or jams) an opponent, it aims at whoever
+    shot at it since its last turn; failing that, at whoever has shot at it most this game (ties:
+    more this game, then the nearest), even when a kill elsewhere is on offer. Until someone shoots
+    at it, it plays exactly like heuristic_plus. A learner seated with it can find out whether
+    leaving it alone pays."""
+    tag = "tit_for_tat"
+
+    def __init__(self, name: str = "tit_for_tat", **params):
+        super().__init__(name, **{**TIT_FOR_TAT, **params})
+
+
 # Bots with a personality: heuristic_plus with one opinion turned up, each in its own tag slot,
 # so a learner can see who it is facing and learn a reply to the behaviour, not to a rule.
+TIT_FOR_TAT = dict(target="attacker")  # answers whoever shot it, before anything else
 BULLY = dict(target="weakest")      # always goes after the lowest-HP opponent
 KINGSLAYER = dict(target="leader")  # always goes after the opponent with the most HP
 
