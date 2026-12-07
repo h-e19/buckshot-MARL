@@ -1,0 +1,40 @@
+3000 games, 0 truncated
+                 player  ordinal      mu  sigma   seats    win  place
+  lap1-night-base-s1-v3    25.82   30.69   1.62    2000  0.343   2.23
+         lap1-ppo-v3-s1    23.94   28.79   1.62    2000  0.346   2.21
+         lap1-ppo-v3-s2    21.75   26.60   1.62    2000  0.375   2.22
+  lap1-night-base-s2-v3    21.05   25.89   1.61    2000  0.334   2.25
+              heuristic    17.28   22.10   1.61    2000  0.090   2.73
+                 random    10.51   15.56   1.68    2000  0.012   3.37
+
+games 3000  mean actions 51.8  truncated 0  first-mover win rate 0.272
+agents:
+   heuristic  games   2000  win 0.090  mean place 2.73
+  lap1-night-base-s1-v3  games   2000  win 0.343  mean place 2.23
+  lap1-night-base-s2-v3  games   2000  win 0.334  mean place 2.25
+  lap1-ppo-v3-s1  games   2000  win 0.346  mean place 2.21
+  lap1-ppo-v3-s2  games   2000  win 0.375  mean place 2.22
+      random  games   2000  win 0.012  mean place 3.37
+shoot self, by chance the chamber is live (actor's view):
+    sure blank: 0.901  (n=11449)
+         <=1/3: 0.295  (n=3072)
+       1/3-1/2: 0.083  (n=13448)
+       1/2-2/3: 0.039  (n=8655)
+          >2/3: 0.032  (n=3719)
+     sure live: 0.022  (n=23469)
+targeting vs random (1.0 = no preference): leader 0.72  weakest 1.31  over 28327 shots where opponents' HP differed (22171 of 50498 shots at others left out: all equal HP)
+shooting back (1.0 = chance): retaliation 1.04 over 25161 shots  grudge 1.08 over 21711 shots
+aggression (shots, jams, steals) actor -> target:
+   heuristic -> lap1-night-base-s1-v3: 1901, lap1-night-base-s2-v3: 1960, lap1-ppo-v3-s1: 1883, lap1-ppo-v3-s2: 1876, random: 1921
+  lap1-night-base-s1-v3 -> heuristic: 3093, lap1-night-base-s2-v3: 3157, lap1-ppo-v3-s1: 3185, lap1-ppo-v3-s2: 2941, random: 2149
+  lap1-night-base-s2-v3 -> heuristic: 3088, lap1-night-base-s1-v3: 3017, lap1-ppo-v3-s1: 3089, lap1-ppo-v3-s2: 3122, random: 2271
+  lap1-ppo-v3-s1 -> heuristic: 3052, lap1-night-base-s1-v3: 3314, lap1-night-base-s2-v3: 3086, lap1-ppo-v3-s2: 3109, random: 2212
+  lap1-ppo-v3-s2 -> heuristic: 3062, lap1-night-base-s1-v3: 3114, lap1-night-base-s2-v3: 3125, lap1-ppo-v3-s1: 3178, random: 2263
+      random -> heuristic: 1358, lap1-night-base-s1-v3: 1485, lap1-night-base-s2-v3: 1408, lap1-ppo-v3-s1: 1367, lap1-ppo-v3-s2: 1358
+item use per 100 actions:
+   heuristic: glass 11.13, phone 10.22, saw 7.87, cigs 5.69, steal:glass 5.39, inverter 5.13, steal:saw 2.84, jammer 2.6
+  lap1-night-base-s1-v3: glass 8.83, saw 8.55, phone 7.72, beer 6.93, inverter 6.85, jammer 5.84, cigs 5.37, steal:cigs 3.5, remote 3.27, steal:saw 1.87, steal:glass 1.21, steal:beer 0.87, steal:remote 0.32, steal:phone 0.28, steal:inverter 0.26
+  lap1-night-base-s2-v3: saw 8.6, glass 8.43, beer 7.13, cigs 6.58, phone 6.13, jammer 5.81, inverter 5.31, steal:cigs 3.99, remote 3.86, steal:saw 2.0, steal:glass 1.14, steal:phone 0.46, steal:beer 0.46, steal:inverter 0.43, steal:remote 0.42
+  lap1-ppo-v3-s1: saw 8.45, glass 8.19, phone 7.92, inverter 7.11, beer 6.2, jammer 6.12, cigs 5.08, remote 3.66, steal:cigs 3.19, steal:saw 1.93, steal:glass 1.47, steal:inverter 0.78, steal:beer 0.64, steal:remote 0.44, steal:phone 0.27
+  lap1-ppo-v3-s2: glass 8.69, saw 8.14, phone 7.68, inverter 6.59, jammer 6.43, beer 6.01, cigs 5.41, remote 3.45, steal:cigs 2.98, steal:saw 2.06, steal:glass 1.28, steal:beer 0.53, steal:inverter 0.28, steal:remote 0.28, steal:phone 0.26
+      random: phone 6.09, inverter 6.01, beer 5.93, glass 5.51, saw 4.67, remote 4.09, jammer 3.83, cigs 3.77, steal:beer 2.29, steal:inverter 2.24, steal:phone 2.01, steal:remote 1.64, steal:cigs 1.4, steal:saw 1.24, steal:glass 1.23

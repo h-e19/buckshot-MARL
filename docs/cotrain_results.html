@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>buckshot-MARL: every experiment from warm start to co-training</title>
+<style>
+:root{--bg:#fbfaf7;--surface:#ffffff;--ink:#1d1d1b;--muted:#6b6a65;--line:#e4e1d9;--accent:#2f5d8a;
+--good:#2e7d4f;--good-bg:#eaf5ee;--warn:#b35c00;--warn-bg:#fdf1e3;--info:#2f5d8a;--info-bg:#eaf1f8;--hl:#fff4c2}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#161615;--surface:#1f1f1d;--ink:#ecebe6;
+--muted:#a3a19a;--line:#34332f;--accent:#8db6e0;--good:#79c495;--good-bg:#1c2b22;--warn:#f0a45a;--warn-bg:#2e2418;
+--info:#8db6e0;--info-bg:#1b2632;--hl:#3a3418}}
+:root[data-theme="dark"]{--bg:#161615;--surface:#1f1f1d;--ink:#ecebe6;--muted:#a3a19a;--line:#34332f;--accent:#8db6e0;
+--good:#79c495;--good-bg:#1c2b22;--warn:#f0a45a;--warn-bg:#2e2418;--info:#8db6e0;--info-bg:#1b2632;--hl:#3a3418}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:920px;margin:0 auto;padding:32px 16px 80px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 8px}
+h2{font-size:1.35rem;margin:56px 0 4px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:24px 0 6px}
+.lede{font-size:1.1rem;color:var(--muted);margin:0 0 20px}
+.kicker{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);font-weight:600;margin-top:48px}
+.kicker+h2{margin-top:2px;border-top:0;padding-top:0}
+.intro{color:var(--muted);margin:0 0 14px}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 8px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card b{display:block;font-size:1.25rem}
+.card span{color:var(--muted);font-size:.85rem}
+.toc{columns:2;column-gap:32px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 18px 14px 36px;margin:20px 0}
+.toc li{break-inside:avoid;margin:2px 0}
+a{color:var(--accent)}
+.tw{overflow-x:auto;margin:10px 0 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+th{font-weight:600;color:var(--muted);background:var(--bg)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+tr.hl td{background:var(--hl)}
+.callout{border-left:4px solid var(--info);background:var(--info-bg);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0}
+.callout.good{border-color:var(--good);background:var(--good-bg)}
+.callout.warn{border-color:var(--warn);background:var(--warn-bg)}
+.callout b:first-child{display:block}
+.pill{display:inline-block;font-size:.72rem;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:2px}
+.facts{display:grid;grid-template-columns:150px 1fr;gap:4px 14px;margin:8px 0 12px;font-size:.95rem}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0}
+code{font-size:.88em;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.diagram{overflow-x:auto;margin:12px 0}
+.diagram svg{min-width:720px;display:block}
+footer{margin-top:60px;color:var(--muted);font-size:.88rem;border-top:1px solid var(--line);padding-top:14px}
+@media (max-width:700px){.strip{grid-template-columns:repeat(2,1fr)}.toc{columns:1}.facts{grid-template-columns:1fr}.facts dt{margin-top:6px}}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Every experiment, from warm start to co-training</h1>
+<p class="lede">The Sprint 2–3 work in the order it was measured: what each experiment started from, how it was measured, and what it showed. Each part builds on the ones before it. Every number here is in <code>results/evaluation.jsonl</code> (built by <code>results/collect.py</code>).</p>
+
+<div class="strip">
+  <div class="card"><b>15</b><span>experiments, in order</span></div>
+  <div class="card"><b>3 algorithms</b><span>PPO, DQN, NFSP</span></div>
+  <div class="card"><b>5 training bots</b><span>+ 3 held-out bots, + random</span></div>
+  <div class="card"><b>1 co-training run</b><span>5M moves per learner, seed 1</span></div>
+</div>
+
+<ol class="toc">
+  <li><a href="#measures">How we measure</a></li>
+  <li><a href="#e01">01 · PPO warm start</a></li>
+  <li><a href="#e02">02–03 · DQN screen, DQN vs PPO</a></li>
+  <li><a href="#e04">04 · From-scratch PPO, grudge watch</a></li>
+  <li><a href="#e05">05–06 · heuristic_plus</a></li>
+  <li><a href="#e07">07 · NFSP screen</a></li>
+  <li><a href="#e08">08 · Grudge per opponent</a></li>
+  <li><a href="#e09">09 · PPO learning curve</a></li>
+  <li><a href="#e10">10 · 8M checkpoints and the bots</a></li>
+  <li><a href="#e11">11 · Before co-training</a></li>
+  <li><a href="#e12">12 · The co-training run</a></li>
+  <li><a href="#e13">13 · Midway (2M)</a></li>
+  <li><a href="#e14">14 · After, hidden tags, held-out bots</a></li>
+  <li><a href="#e15">15 · Grand tournament</a></li>
+  <li><a href="#findings">What we learned</a></li>
+  <li><a href="#glossary">Glossary</a></li>
+</ol>
+
+<!-- ============================================================ -->
+<p class="kicker" id="measures">Part 0 · Read this first</p>
+<h2>How we measure</h2>
+<p class="intro">Six measuring sticks recur on this page. Every later number is one of these.</p>
+
+<div class="tw"><table>
+<tr><th>measure</th><th>how it works</th><th>read it as</th></tr>
+<tr><td><b>mean place</b></td><td>average finishing place in 4-player games (1 = won, 4 = first out)</td><td><b>lower is better; 2.5 = even</b> with the table</td></tr>
+<tr><td>win rate vs random</td><td>one seat against 3 random players, 200–400 games</td><td>a sanity floor: random wins 0.25; trained agents level off at 0.82–0.88, so it can't tell strong agents apart</td></tr>
+<tr><td>gauntlet</td><td>one seat against 3 opponents drawn from {PPO v3-s1, PPO v3-s2, DQN default 5M, DQN target-500 5M}; same deals for every candidate</td><td>strength against a <b>fixed, strong field</b></td></tr>
+<tr><td>round robin / tournament</td><td>4 different players drawn at random per game from the whole pool</td><td>everyone against everyone; tournaments add an openskill rating</td></tr>
+<tr><td>bot evaluation (<code>marl.bot_eval</code>)</td><td>one seat against 3 rule bots, 4,000 games, the same tables for every candidate</td><td>strength and behaviour <b>against known personalities</b></td></tr>
+<tr><td>behaviour ratios</td><td>counted from the game log, divided by what aiming at random would give</td><td><b>1.0 = chance</b>; above 1 = prefers that, below = avoids it</td></tr>
+</table></div>
+
+<p>The behaviour ratios, in plain words:</p>
+<ul>
+  <li><b>aim at X</b>: of its shots at opponents, how many go to X's seats, divided by X's share of the seats.</li>
+  <li><b>grudge</b>: when one seat has shot me more than anyone else this game, how often do I shoot that seat?</li>
+  <li><b>retaliation</b>: when one seat shot me since my last turn, is my next shot at it?</li>
+  <li><b>leader / weakest targeting</b>: how often I shoot the opponent with the most HP, or the fewest.</li>
+</ul>
+<div class="callout"><b>Seat tags</b>The observation (148 numbers) ends with 27 tag numbers: for each of the 3 other seats, which of 8 identities sits there plus a "frozen" bit. Slots: ppo, dqn, nfsp, bully, survivor, heuristic, tit_for_tat, kingslayer. A network only learns to use a tag after it has trained with seats that carry it.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e01">Experiment 01 · Easy</p>
+<h2>PPO warm start: from 109 inputs to 148</h2>
+<p class="intro">Can the old PPO runs keep their skill when the observation grows to include game memory and seat tags?</p>
+<dl class="facts">
+  <dt>Started from</dt><dd>PPO <code>base-s1</code> and <code>base-s2</code> at 30M moves, trained on the 109-number observation.</dd>
+  <dt>Did</dt><dd>Zero-padded the first layer to 148 inputs (<code>marl.warmstart</code>): it plays exactly as before. Then trained 10M more moves on 148 inputs → <b>PPO v3-s1, v3-s2</b>.</dd>
+  <dt>Measured</dt><dd>Tournament, 3,000 games: the four PPOs with heuristic and random.</dd>
+</dl>
+<div class="tw"><table>
+<tr><th>player</th><th class="n">mean place</th><th class="n">win rate</th></tr>
+<tr><td>PPO v3-s1 (30M + 10M)</td><td class="n">2.21</td><td class="n">0.35</td></tr>
+<tr><td>PPO v3-s2 (30M + 10M)</td><td class="n">2.22</td><td class="n">0.38</td></tr>
+<tr><td>PPO base-s1 30M (padded)</td><td class="n">2.23</td><td class="n">0.34</td></tr>
+<tr><td>PPO base-s2 30M (padded)</td><td class="n">2.25</td><td class="n">0.33</td></tr>
+<tr><td>heuristic</td><td class="n">2.73</td><td class="n">0.09</td></tr>
+<tr><td>random</td><td class="n">3.37</td><td class="n">0.01</td></tr>
+</table></div>
+<div class="callout good"><b>Result: the warm start works and costs nothing.</b>The continued runs are level with or slightly ahead of their parents. Grudge across these tables was 1.08, barely above chance: the extra 10M moves did not teach them to hold grudges.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e02">Experiments 02–03 · Easy</p>
+<h2>DQN: tuning screen, then a first tournament against PPO</h2>
+<p class="intro">Person A's DQN (PR #10, #13): which settings to keep, and how it compares with PPO.</p>
+<dl class="facts">
+  <dt>Started from</dt><dd>Nothing: DQN trained from scratch on 148 inputs, 9 settings, seed 1, 5M moves each.</dd>
+  <dt>Measured</dt><dd>Win rate vs 3 random players, averaged over 3.75–5M ("settled"). Then a 4,500-game tournament.</dd>
+</dl>
+<div class="tw"><table>
+<tr><th>DQN setting</th><th class="n">settled vs random</th></tr>
+<tr><td>buffer 1M</td><td class="n">0.838</td></tr>
+<tr class="hl"><td><b>default (kept)</b></td><td class="n">0.835</td></tr>
+<tr><td>target every 500</td><td class="n">0.835</td></tr>
+<tr><td>lr 3e-5 · target every 8,000</td><td class="n">0.809 · 0.803</td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th>tournament, 4,500 games</th><th class="n">mean place</th></tr>
+<tr><td>PPO v3-s2</td><td class="n">2.18</td></tr>
+<tr><td>PPO v3-s1</td><td class="n">2.23</td></tr>
+<tr><td>DQN default 5M</td><td class="n">2.32</td></tr>
+<tr><td>DQN buffer 1M · target-500</td><td class="n">2.37 · 2.39</td></tr>
+<tr><td>early PPO checkpoints (4M, 6M)</td><td class="n">2.52 · 2.55</td></tr>
+<tr><td>heuristic · random</td><td class="n">2.66 · 3.27</td></tr>
+</table></div>
+<div class="callout"><b>Result: defaults kept; DQN at 5M sits between early and long-trained PPO.</b>No setting beat the default by the 1-point bar. DQN at 5M moves beats PPO at 4–6M but trails PPO with 40M.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e04">Experiment 04 · Medium</p>
+<h2>From-scratch PPO on 148 inputs, with a grudge watcher</h2>
+<p class="intro">If PPO has game memory from the first move, does it learn to hold grudges? If not, the warm-started PPO was fine.</p>
+<dl class="facts">
+  <dt>Started from</dt><dd>Nothing: PPO from scratch on 148 inputs, seed 1, 30M moves (<code>lap1-ppo148-s1</code>).</dd>
+  <dt>Measured</dt><dd>On every 1M checkpoint: 1,000 self-play games, grudge and retaliation ratios. Rule: two checkpoints in a row at ≥ 1.12 pass; none by 10M stops the run.</dd>
+</dl>
+<div class="tw"><table>
+<tr><th>moves</th><th class="n">retaliation</th><th class="n">grudge</th><th class="n">leader</th><th class="n">weakest</th></tr>
+<tr><td>1M</td><td class="n">1.06</td><td class="n">1.10</td><td class="n">0.46</td><td class="n">1.60</td></tr>
+<tr><td>4M</td><td class="n">1.07</td><td class="n">1.16</td><td class="n">0.85</td><td class="n">1.19</td></tr>
+<tr class="hl"><td>6M (peak)</td><td class="n">1.42</td><td class="n"><b>2.01</b></td><td class="n">0.92</td><td class="n">1.08</td></tr>
+<tr><td>10M</td><td class="n">1.32</td><td class="n">1.48</td><td class="n">0.97</td><td class="n">1.00</td></tr>
+<tr><td>17M</td><td class="n">0.87</td><td class="n">0.77</td><td class="n">1.15</td><td class="n">0.84</td></tr>
+<tr><td>30M</td><td class="n">1.02</td><td class="n">1.02</td><td class="n">1.03</td><td class="n">0.95</td></tr>
+</table></div>
+<div class="callout good"><b>Result: grudges appear, peak at 6M, then get trained away in self-play.</b>Passed the bar at 5M (1.16, 1.74). Against copies of itself, holding grudges stops paying once every seat does it. Win rate vs random reached 0.85 and stayed there.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e05">Experiments 05–06 · Medium</p>
+<h2>heuristic_plus: the strongest rule bot we could build</h2>
+<p class="intro">A rule bot strong enough to be a real opponent, so learners face behaviours rather than a pushover.</p>
+<dl class="facts">
+  <dt>Started from</dt><dd>The first heuristic bot (no stealing, no jamming, weakest-first).</dd>
+  <dt>Did</dt><dd>~50 variants of item use and targeting, 3,000 gauntlet games each, in 6 rounds; the winner validated on a fresh seed, then a 4,200-game tournament.</dd>
+</dl>
+<div class="tw"><table>
+<tr><th>gauntlet (one seat vs 3 trained agents)</th><th class="n">mean place</th></tr>
+<tr><td>old heuristic</td><td class="n">2.865</td></tr>
+<tr><td>first draft</td><td class="n">2.738</td></tr>
+<tr class="hl"><td><b>heuristic_plus, final (validated on seed 1: 2.526)</b></td><td class="n">2.526</td></tr>
+</table></div>
+<p>Biggest single gains: stealing cigarettes when hurt (≈0.08), sawing from 50% live (≈0.05), score targeting by HP, turn order and hostility (≈0.05), jamming the seat it is about to shoot (≈0.04).</p>
+<div class="tw"><table>
+<tr><th>tournament, 4,200 games</th><th class="n">mean place</th></tr>
+<tr><td>PPO v3-s2 · v3-s1</td><td class="n">2.17 · 2.22</td></tr>
+<tr class="hl"><td><b>heuristic_plus</b></td><td class="n">2.31</td></tr>
+<tr><td>DQN target-500 · default</td><td class="n">2.36 · 2.39</td></tr>
+<tr><td>heuristic · random</td><td class="n">2.75 · 3.29</td></tr>
+</table></div>
+<div class="callout good"><b>Result: a rule bot that beats DQN at 5M.</b>heuristic_plus placed third of seven, behind only the 40M-move PPOs. It became the base for every later bot.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e07">Experiment 07 · Easy</p>
+<h2>NFSP: tuning screen</h2>
+<p class="intro">Person C's NFSP (PR #15): DQN for the best response plus an average-policy network.</p>
+<dl class="facts">
+  <dt>Started from</dt><dd>Nothing: 10 settings from scratch, seed 1, 5M moves each, inheriting DQN's settings.</dd>
+  <dt>Measured</dt><dd>Settled win rate vs random, sampling the average policy.</dd>
+</dl>
+<div class="tw"><table>
+<tr><th>NFSP setting</th><th class="n">settled vs random</th></tr>
+<tr><td>η 0.3</td><td class="n">0.815</td></tr>
+<tr class="hl"><td><b>default (η 0.1, kept)</b></td><td class="n">0.812</td></tr>
+<tr><td>reservoir 50k · 300k</td><td class="n">0.794 · 0.793</td></tr>
+<tr><td>η 0.05 (only clear loss)</td><td class="n">0.778</td></tr>
+</table></div>
+<div class="callout"><b>Result: defaults kept; NFSP still climbing at 5M.</b>About 2 points behind DQN's 0.835, partly because it is scored on a mixed strategy, not its sharpest reply.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e08">Experiment 08 · Medium</p>
+<h2>Grudge per opponent: does PPO pick whom to hold grudges against?</h2>
+<p class="intro">Experiment 04 measured grudges in self-play only. Here each checkpoint sits at mixed tables.</p>
+<dl class="facts">
+  <dt>Started from</dt><dd>The from-scratch PPO at 6M (grudge peak), 17M (low) and 30M, plus PPO v3-s2.</dd>
+  <dt>Measured</dt><dd>6,000 games in one seat against 3 drawn from {heuristic_plus, tit_for_tat (first version), DQN 5M, PPO v3-s1}; grudge split by opponent type (±0.05).</dd>
+</dl>
+<div class="tw"><table>
+<tr><th>grudge against</th><th class="n">tit_for_tat</th><th class="n">DQN</th><th class="n">PPO v3-s1</th><th class="n">heuristic_plus</th><th class="n">mean place</th></tr>
+<tr><td>scratch 6M</td><td class="n">1.37</td><td class="n">1.63</td><td class="n">1.24</td><td class="n">1.00</td><td class="n">2.63</td></tr>
+<tr><td>scratch 17M</td><td class="n">1.81</td><td class="n">1.01</td><td class="n">1.39</td><td class="n">0.65</td><td class="n">2.50</td></tr>
+<tr class="hl"><td>scratch 30M</td><td class="n"><b>2.24</b></td><td class="n"><b>0.97</b></td><td class="n">1.42</td><td class="n">1.08</td><td class="n">2.45</td></tr>
+<tr><td>warm-started v3-s2</td><td class="n">1.48</td><td class="n">1.31</td><td class="n">1.24</td><td class="n">1.22</td><td class="n">2.46</td></tr>
+</table></div>
+<div class="callout good"><b>Result: grudges narrowed to opponents who retaliate, recognised by behaviour.</b>No network had ever trained with DQN or tit_for_tat tags, so the 2.24 vs 0.97 split came from how they play, not from their names. From scratch was not stronger than the warm start (2.45 vs 2.46), just more selective.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e09">Experiment 09 · Medium</p>
+<h2>PPO learning curve against a strong field</h2>
+<p class="intro">How many moves before improvement levels off? This set the budget for everything after.</p>
+<dl class="facts">
+  <dt>Started from</dt><dd>13 checkpoints of the from-scratch PPO, 2M to 30M.</dd>
+  <dt>Measured</dt><dd>Gauntlet, 3,000 games each (±0.02).</dd>
+</dl>
+<div class="tw"><table>
+<tr><th>moves</th><th class="n">2M</th><th class="n">3M</th><th class="n">4M</th><th class="n">5M</th><th class="n">6M</th><th class="n">8M</th><th class="n">10M</th><th class="n">15M</th><th class="n">20M</th><th class="n">25M</th><th class="n">30M</th></tr>
+<tr><td>mean place</td><td class="n">2.83</td><td class="n">2.75</td><td class="n">2.74</td><td class="n">2.73</td><td class="n"><b>2.63</b></td><td class="n">2.63</td><td class="n">2.64</td><td class="n">2.62</td><td class="n">2.60</td><td class="n">2.56</td><td class="n">2.57</td></tr>
+</table></div>
+<div class="callout good"><b>Result: a jump between 5M and 6M, flat to 18M, then a slow climb; 8M chosen for every algorithm.</b>5M would have caught PPO just before its jump, underselling it by 0.1 of a place. 8M clears it with margin. DQN and NFSP were also stopped at 8M (PR #16, #17).</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e10">Experiment 10 · Medium</p>
+<h2>8M checkpoints and a set of strong bots with personalities</h2>
+<p class="intro">The starting agents for co-training, and bots that are strong but each play with one clear opinion.</p>
+<dl class="facts">
+  <dt>Started from</dt><dd>PPO from scratch at 8M; DQN default 8M (PR #16, vs random 0.851); NFSP s1 8M (PR #17, 0.834). heuristic_plus as the base for every bot.</dd>
+  <dt>Built</dt><dd><b>bully</b> (preys on the lowest HP) and <b>kingslayer</b> (goes after the HP leader) in the freed rainbow/spare slots; <b>tit_for_tat</b> rebuilt on heuristic_plus (answers its attacker first); <b>survivor</b> (jams the biggest threat before every shot, shoots itself on chambers up to 40% live) in slot 4, which random gave up.</dd>
+  <dt>Measured</dt><dd>Round robins, 8,000–12,000 games, 4 different players per table (±0.02).</dd>
+</dl>
+<div class="tw"><table>
+<tr><th>round robin</th><th class="n">mean place</th><th class="n">win rate</th></tr>
+<tr><td>heuristic_plus</td><td class="n">2.15</td><td class="n">0.32</td></tr>
+<tr><td>DQN 8M</td><td class="n">2.36</td><td class="n">0.35</td></tr>
+<tr><td>survivor (separate round robin)</td><td class="n">2.40</td><td class="n">0.25</td></tr>
+<tr><td>tit_for_tat (rebuilt; first version 2.80)</td><td class="n">2.48</td><td class="n">0.27</td></tr>
+<tr><td>bully</td><td class="n">2.52</td><td class="n">0.23</td></tr>
+<tr><td>PPO scratch 8M</td><td class="n">2.53</td><td class="n">0.25</td></tr>
+<tr><td>kingslayer</td><td class="n">2.54</td><td class="n">0.27</td></tr>
+<tr><td>heuristic (first bot)</td><td class="n">2.69</td><td class="n">0.13</td></tr>
+<tr><td>NFSP 8M</td><td class="n">2.72</td><td class="n">0.19</td></tr>
+</table></div>
+<div class="callout good"><b>Result: five bots, all about as strong as the 8M learners.</b>The learners must learn replies to behaviours, not just beat weak rules.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e11">Experiment 11 · Medium</p>
+<h2>Before co-training: the 8M agents against the five bots</h2>
+<p class="intro">The baseline every later number is compared with.</p>
+<dl class="facts">
+  <dt>Started from</dt><dd>PPO 8M, DQN 8M, NFSP s1 8M.</dd>
+  <dt>Measured</dt><dd>Bot evaluation, 4,000 games each against heuristic_plus, tit_for_tat, bully, kingslayer, survivor (±0.02 place, ±0.05 ratios).</dd>
+</dl>
+<div class="tw"><table>
+<tr><th></th><th class="n">place</th><th class="n">aim tit_for_tat</th><th class="n">aim kingslayer</th><th class="n">grudge tit_for_tat</th><th class="n">leader</th><th class="n">weakest</th></tr>
+<tr><td>PPO 8M</td><td class="n">2.53</td><td class="n">1.03</td><td class="n">1.02</td><td class="n">1.24</td><td class="n">0.82</td><td class="n">1.17</td></tr>
+<tr><td>DQN 8M</td><td class="n">2.52</td><td class="n">1.05</td><td class="n">1.06</td><td class="n">1.34</td><td class="n">1.08</td><td class="n">0.86</td></tr>
+<tr><td>NFSP 8M</td><td class="n">2.72</td><td class="n">1.01</td><td class="n">1.03</td><td class="n">1.22</td><td class="n">0.86</td><td class="n">1.16</td></tr>
+</table></div>
+<div class="callout"><b>Result: no preference by bot; mild grudges against retaliators.</b>Aim is at chance against every bot. All three agents slightly avoid heuristic_plus (0.86–0.94). PPO and NFSP prey on the weak; DQN goes for the leader. None of this uses tags: only the heuristic tag had ever been trained.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e12">Experiment 12 · Harder</p>
+<h2>The co-training run</h2>
+<p class="intro">Three separate learners at shared tables with bots and frozen snapshots, tags on.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 760 210" role="img" aria-label="Co-training: league seats learners, snapshots and bots at shared tables">
+  <style>.b{fill:var(--surface);stroke:var(--line);stroke-width:1.5}.t{fill:var(--ink);font:13px sans-serif}.m{fill:var(--muted);font:12px sans-serif}.a{stroke:var(--muted);stroke-width:1.5;fill:none;marker-end:url(#ar)}</style>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--muted)"/></marker></defs>
+  <rect class="b" x="10" y="20" width="245" height="170" rx="10"/>
+  <text class="t" x="24" y="44">① league fills each seat</text>
+  <text class="m" x="24" y="70">70% a learner: PPO · DQN · NFSP</text>
+  <text class="m" x="24" y="90">    (weighted to even out moves)</text>
+  <text class="m" x="24" y="114">10% a frozen snapshot of any learner</text>
+  <text class="m" x="24" y="138">20% a bot: heuristic_plus, tit_for_tat,</text>
+  <text class="m" x="24" y="156">    bully, kingslayer, survivor</text>
+  <rect class="b" x="295" y="55" width="195" height="100" rx="10"/>
+  <text class="t" x="309" y="80">② 128 tables at once</text>
+  <text class="m" x="309" y="104">every seat tagged: who sits</text>
+  <text class="m" x="309" y="122">there, and frozen or not</text>
+  <rect class="b" x="530" y="20" width="220" height="170" rx="10"/>
+  <text class="t" x="544" y="44">③ each learner learns</text>
+  <text class="m" x="544" y="68">from its own moves only:</text>
+  <text class="m" x="544" y="92">PPO: rollouts of 8,192</text>
+  <text class="m" x="544" y="112">DQN: replay, ε 0.05</text>
+  <text class="m" x="544" y="132">NFSP: DQN + average net</text>
+  <text class="m" x="544" y="160">stops at 5M of its own moves</text>
+  <path class="a" d="M255,105 L292,105"/>
+  <path class="a" d="M490,105 L527,105"/>
+  <path class="a" d="M640,190 L640,202 L115,202 L115,192"/>
+  <text class="m" x="300" y="198">④ snapshots every 250k join the pool</text>
+</svg>
+</div>
+<dl class="facts">
+  <dt>Started from</dt><dd>PPO scratch 8M, DQN default 8M, NFSP s1 8M (all from experiment 10).</dd>
+  <dt>Ran</dt><dd><code>python -m marl.cotrain configs/cotrain_balanced.toml</code>, seed 1, 5M moves per learner (15M in total), about 1,570 moves/s.</dd>
+  <dt>Measured during the run</dt><dd>Every 1M moves: win rate vs random; and 600 games at a table of learners and bots, with each learner's aim at each type.</dd>
+</dl>
+<div class="tw"><table>
+<tr><th>moves per learner</th><th class="n">0</th><th class="n">1M</th><th class="n">2M</th><th class="n">3M</th><th class="n">4M</th><th class="n">5M</th></tr>
+<tr><td>PPO aim at tit_for_tat</td><td class="n">1.14</td><td class="n">0.79</td><td class="n">0.68</td><td class="n">0.59</td><td class="n">0.66</td><td class="n">0.56</td></tr>
+<tr><td>DQN aim at tit_for_tat</td><td class="n">0.95</td><td class="n">0.80</td><td class="n">0.76</td><td class="n">0.75</td><td class="n">0.72</td><td class="n">0.79</td></tr>
+<tr><td>NFSP aim at tit_for_tat</td><td class="n">0.96</td><td class="n">0.88</td><td class="n">0.89</td><td class="n">0.87</td><td class="n">0.78</td><td class="n">0.62</td></tr>
+<tr><td>PPO aim at kingslayer</td><td class="n">1.01</td><td class="n">1.12</td><td class="n">1.06</td><td class="n">1.16</td><td class="n">1.19</td><td class="n">1.44</td></tr>
+<tr><td>win rate vs random (PPO / DQN / NFSP)</td><td class="n">.80/.82/.81</td><td class="n">.87/.81/.85</td><td class="n">.84/.81/.84</td><td class="n">.88/.79/.83</td><td class="n">.88/.84/.89</td><td class="n">.82/.85/.89</td></tr>
+</table></div>
+<div class="callout warn"><b>The in-run numbers are noisy and relative.</b>600 games per check, and the other learners at the table improve too. Experiments 13–14 measure against a fixed field instead.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e13">Experiment 13 · Medium</p>
+<h2>Midway (2M): are they getting stronger, or just learning these bots?</h2>
+<dl class="facts">
+  <dt>Started from</dt><dd>The co-training checkpoints at 2M moves per learner.</dd>
+  <dt>Measured</dt><dd>Bot evaluation as in 11 (4,000 games), and against <b>held-out bots</b> (3,000 games): grudger (holds a grudge all game), opportunist, the first heuristic. No learner trains with them; they always play untagged.</dd>
+</dl>
+<div class="tw"><table>
+<tr><th>mean place</th><th class="n">training bots: before → 2M</th><th class="n">held-out bots: before → 2M</th></tr>
+<tr><td>PPO</td><td class="n">2.53 → 2.38</td><td class="n">2.35 → 2.37</td></tr>
+<tr><td>DQN</td><td class="n">2.52 → 2.24</td><td class="n">2.39 → 2.19</td></tr>
+<tr><td>NFSP</td><td class="n">2.72 → 2.42</td><td class="n">2.45 → 2.37</td></tr>
+</table></div>
+<div class="callout"><b>Result: DQN and NFSP got stronger in general; PPO only against its training bots.</b></div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e14">Experiment 14 · Harder</p>
+<h2>After 5M: strength, behaviour, and what they learned it from</h2>
+<p class="intro">Three versions of the same evaluation separate a reply to a <em>name</em> from a reply to a <em>behaviour</em>.</p>
+<dl class="facts">
+  <dt>Started from</dt><dd>Co-training checkpoints at 5M (8M + 5M); the 8M starting checkpoints for the "before" side.</dd>
+  <dt>Measured</dt><dd>(a) bot evaluation as before; (b) the same with all tag inputs of bot seats set to 0 (<code>--hide-tags all</code>); (c) held-out bots.</dd>
+</dl>
+<div class="tw"><table>
+<tr><th>mean place</th><th class="n">training bots</th><th class="n">same, tags hidden</th><th class="n">held-out bots</th></tr>
+<tr><td>PPO</td><td class="n">2.53 → <b>2.27</b></td><td class="n">2.52 → 2.46</td><td class="n">2.35 → 2.34</td></tr>
+<tr><td>DQN</td><td class="n">2.52 → <b>2.23</b></td><td class="n">2.66 → 2.44</td><td class="n">2.39 → <b>2.26</b></td></tr>
+<tr><td>NFSP</td><td class="n">2.72 → <b>2.35</b></td><td class="n">2.74 → 2.52</td><td class="n">2.45 → <b>2.32</b></td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th>before → after (tags hidden)</th><th class="n">aim tit_for_tat</th><th class="n">aim kingslayer</th><th class="n">grudge tit_for_tat</th><th class="n">grudge kingslayer</th></tr>
+<tr><td>PPO</td><td class="n">1.03 → <b>0.69</b> (0.99)</td><td class="n">1.02 → <b>1.57</b> (0.98)</td><td class="n">1.24 → 0.97 (1.25)</td><td class="n">1.04 → <b>1.71</b> (1.12)</td></tr>
+<tr><td>DQN</td><td class="n">1.05 → <b>0.79</b> (0.98)</td><td class="n">1.06 → <b>1.43</b> (1.00)</td><td class="n">1.34 → 1.05 (1.02)</td><td class="n">1.16 → <b>1.51</b> (1.02)</td></tr>
+<tr><td>NFSP</td><td class="n">1.01 → <b>0.84</b> (1.00)</td><td class="n">1.03 → <b>1.20</b> (1.00)</td><td class="n">1.22 → 1.05 (1.11)</td><td class="n">1.19 → <b>1.33</b> (1.14)</td></tr>
+</table></div>
+<p>Against held-out bots every aim ratio is 0.99–1.01, and grudges fell towards chance (DQN 1.18–1.28 → 1.03). PPO turned from the weak to the leader: weakest targeting 1.17 → 0.75, leader 0.82 → 1.16.</p>
+<div class="callout good"><b>Result: two behaviours emerged, both tied to identity.</b>
+1) <b>Leave tit_for_tat alone</b>: shooting it guarantees a shot back. 2) <b>Take out kingslayer</b>: it hunts the leader, and the trained agent is now often the leader. Both vanish when tags are hidden and do not appear against held-out bots: the agents learned "this tag means this behaviour". Before co-training it was the reverse (experiment 08): behaviour mattered and tags did not. Hiding the tags now costs 0.17–0.21 of a place.</div>
+<div class="callout warn"><b>Caveats.</b>One seed. Hiding "all" also hides the frozen bit, which accounts for part of the cost (DQN lost 0.14 from hiding even before co-training). Evaluation tables hold bots only, no other learners.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="e15">Experiment 15 · Medium</p>
+<h2>Grand tournament: every agent and every bot</h2>
+<p class="intro">Old and new together on one scale: the 30M PPOs, the 40M v3 PPOs, the screens, the 8M agents, the co-trained agents and all seven bots.</p>
+<dl class="facts">
+  <dt>Measured</dt><dd>60,000 games; each game seats 4 different players drawn at random from 22. Tags on (checkpoints as live players, bots frozen), greedy play. openskill rating as in <code>marl.evaluate</code>. <code>python -m marl.grand_tournament</code>.</dd>
+</dl>
+<div class="tw"><table>
+<tr><th class="n">#</th><th>player</th><th>kind</th><th class="n">mean place</th><th class="n">±</th><th class="n">win rate</th><th class="n">rating</th><th class="n">seats</th></tr>
+<tr><td class="n">1</td><td>heuristic_plus</td><td>rule bot</td><td class="n">2.080</td><td class="n">0.010</td><td class="n">0.325</td><td class="n">25.6</td><td class="n">10,844</td></tr>
+<tr><td class="n">2</td><td>tit_for_tat</td><td>rule bot</td><td class="n">2.248</td><td class="n">0.010</td><td class="n">0.319</td><td class="n">22.0</td><td class="n">11,013</td></tr>
+<tr class="hl"><td class="n">3</td><td>dqn <b>co-trained</b> 8M+5M <span class="pill">-0.20 vs its 8M start</span></td><td>DQN</td><td class="n">2.287</td><td class="n">0.011</td><td class="n">0.349</td><td class="n">20.4</td><td class="n">11,058</td></tr>
+<tr><td class="n">4</td><td>survivor</td><td>rule bot</td><td class="n">2.303</td><td class="n">0.010</td><td class="n">0.257</td><td class="n">21.9</td><td class="n">10,894</td></tr>
+<tr><td class="n">5</td><td>bully</td><td>rule bot</td><td class="n">2.340</td><td class="n">0.010</td><td class="n">0.243</td><td class="n">21.0</td><td class="n">10,854</td></tr>
+<tr><td class="n">6</td><td>ppo v3-s2 30M+10M</td><td>PPO</td><td class="n">2.374</td><td class="n">0.011</td><td class="n">0.335</td><td class="n">19.8</td><td class="n">10,713</td></tr>
+<tr><td class="n">7</td><td>ppo v3-s1 30M+10M</td><td>PPO</td><td class="n">2.393</td><td class="n">0.011</td><td class="n">0.312</td><td class="n">20.5</td><td class="n">10,943</td></tr>
+<tr><td class="n">8</td><td>ppo scratch 30M</td><td>PPO</td><td class="n">2.396</td><td class="n">0.011</td><td class="n">0.304</td><td class="n">21.2</td><td class="n">10,786</td></tr>
+<tr class="hl"><td class="n">9</td><td>nfsp <b>co-trained</b> 8M+5M <span class="pill">-0.29 vs its 8M start</span></td><td>NFSP</td><td class="n">2.414</td><td class="n">0.011</td><td class="n">0.285</td><td class="n">20.1</td><td class="n">11,007</td></tr>
+<tr class="hl"><td class="n">10</td><td>ppo <b>co-trained</b> 8M+5M <span class="pill">-0.15 vs its 8M start</span></td><td>PPO</td><td class="n">2.422</td><td class="n">0.011</td><td class="n">0.282</td><td class="n">22.6</td><td class="n">10,977</td></tr>
+<tr><td class="n">11</td><td>kingslayer</td><td>rule bot</td><td class="n">2.429</td><td class="n">0.011</td><td class="n">0.270</td><td class="n">20.3</td><td class="n">10,929</td></tr>
+<tr><td class="n">12</td><td>ppo base-s2 30M (109 obs, padded)</td><td>PPO</td><td class="n">2.440</td><td class="n">0.011</td><td class="n">0.286</td><td class="n">20.6</td><td class="n">11,148</td></tr>
+<tr><td class="n">13</td><td>dqn buffer-1m 8M</td><td>DQN</td><td class="n">2.464</td><td class="n">0.011</td><td class="n">0.297</td><td class="n">20.2</td><td class="n">10,957</td></tr>
+<tr><td class="n">14</td><td>ppo base-s1 30M (109 obs, padded)</td><td>PPO</td><td class="n">2.474</td><td class="n">0.011</td><td class="n">0.287</td><td class="n">18.5</td><td class="n">10,716</td></tr>
+<tr><td class="n">15</td><td>dqn default 8M</td><td>DQN</td><td class="n">2.487</td><td class="n">0.011</td><td class="n">0.282</td><td class="n">16.7</td><td class="n">11,172</td></tr>
+<tr><td class="n">16</td><td>ppo scratch 8M</td><td>PPO</td><td class="n">2.572</td><td class="n">0.011</td><td class="n">0.215</td><td class="n">18.4</td><td class="n">10,673</td></tr>
+<tr><td class="n">17</td><td>dqn screen 5M</td><td>DQN</td><td class="n">2.612</td><td class="n">0.011</td><td class="n">0.232</td><td class="n">16.7</td><td class="n">10,838</td></tr>
+<tr><td class="n">18</td><td>nfsp s1 8M</td><td>NFSP</td><td class="n">2.705</td><td class="n">0.010</td><td class="n">0.177</td><td class="n">17.0</td><td class="n">10,969</td></tr>
+<tr><td class="n">19</td><td>heuristic</td><td>rule bot</td><td class="n">2.706</td><td class="n">0.009</td><td class="n">0.115</td><td class="n">19.4</td><td class="n">10,861</td></tr>
+<tr><td class="n">20</td><td>nfsp s2 8M</td><td>NFSP</td><td class="n">2.760</td><td class="n">0.010</td><td class="n">0.169</td><td class="n">16.3</td><td class="n">11,010</td></tr>
+<tr><td class="n">21</td><td>nfsp screen 5M</td><td>NFSP</td><td class="n">2.820</td><td class="n">0.010</td><td class="n">0.134</td><td class="n">16.1</td><td class="n">10,824</td></tr>
+<tr><td class="n">22</td><td>random</td><td>rule bot</td><td class="n">3.284</td><td class="n">0.008</td><td class="n">0.020</td><td class="n">10.5</td><td class="n">10,814</td></tr>
+</table></div>
+<div class="callout good"><b>Result: co-training lifted every algorithm; co-trained DQN is the strongest learner of all.</b>
+DQN 2.49 → <b>2.29</b> (best of all 15 agents), NFSP 2.71 → 2.41, PPO 2.57 → 2.42. With 13M moves each, the co-trained NFSP and PPO now sit level with the 30M and 40M PPOs (2.37–2.47), and DQN is ahead of all of them.</div>
+<div class="callout"><b>Why the bots rank so high.</b>Four of the top five are rule bots, and tit_for_tat (2.25) is second. Part of that is the strength built in experiment 10. Part is co-training itself: the co-trained agents now leave tit_for_tat alone (14), which helps it at every table they share. Older agents never trained against these bots at all.</div>
+<div class="callout warn"><b>Rank by mean place, not rating.</b>openskill updates game by game, so with 22 players its ratings depend on the order games were played (e.g. co-trained PPO rates 2nd but places 10th). Mean place over ~11,000 seats each (±0.01) is the steadier measure, so the table is sorted by it.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="findings">Summary</p>
+<h2>What we learned</h2>
+<ol>
+  <li><b>Warm starting is free</b> (01): padding to 148 inputs kept the 30M PPOs' skill, and 10M more moves held it.</li>
+  <li><b>Memory alone does not make grudges last in self-play</b> (04): they peak, then get trained away against copies of oneself.</li>
+  <li><b>At mixed tables, grudges become selective</b> (08): from-scratch PPO kept grudges for retaliators and dropped them for others, recognising them by behaviour.</li>
+  <li><b>8M moves is the efficient budget</b> (09): PPO jumps between 5M and 6M and is flat to 18M.</li>
+  <li><b>Co-training with strong, opinionated bots makes every algorithm stronger</b> (13–14): 0.25–0.37 of a place against those bots, and for DQN and NFSP also against bots they never met.</li>
+  <li><b>On one scale, co-trained DQN is the strongest learner</b> (15), and co-trained NFSP and PPO match PPOs trained three times longer.</li>
+  <li><b>Identity-conditioned behaviour emerged</b> (14): leave the retaliator alone, remove the leader-hunter. The agents read the tags to do it.</li>
+</ol>
+<div class="callout"><b>Next, if time allows</b>Seed 2 of the same run; the one-strong-player table (<code>configs/cotrain_strong.toml</code>); and the frozen bit kept while only names are hidden (<code>--hide-tags name</code>), to separate the two effects in 14.</div>
+
+<!-- ============================================================ -->
+<p class="kicker" id="glossary">Reference</p>
+<h2>Glossary</h2>
+<div class="tw"><table>
+<tr><td><b>move</b></td><td>one decision by one seat; budgets count a learner's own moves</td></tr>
+<tr><td><b>checkpoint</b></td><td>a saved network, named by the moves it had trained on</td></tr>
+<tr><td><b>warm start</b></td><td>widening a trained network's input layer with zero weights, so it plays as before and can learn the new inputs</td></tr>
+<tr><td><b>league</b></td><td>the seat filler: learners, frozen snapshots of them, and bots, in set shares</td></tr>
+<tr><td><b>co-training</b></td><td>several separate learners (here PPO, DQN, NFSP) learning at the same tables at once</td></tr>
+<tr><td><b>tag</b></td><td>the observation's note of who sits in each other seat, plus whether it is frozen</td></tr>
+<tr><td><b>held-out bot</b></td><td>a bot used only in evaluation and always untagged, to test what carries over</td></tr>
+<tr><td><b>NFSP</b></td><td>Neural Fictitious Self-Play: a DQN best response plus a network that imitates its average play</td></tr>
+<tr><td><b>openskill rating</b></td><td>a skill estimate from finishing orders (higher is better); "ordinal" is the cautious value used to rank</td></tr>
+<tr><td><b>±</b></td><td>one standard error: differences smaller than about twice this are noise</td></tr>
+</table></div>
+
+<footer>
+Written against branch <code>a/s3-cotrain</code> (checkpoints, <code>results/</code>) and <code>main</code> (code: <code>marl/cotrain.py</code>, <code>marl/bot_eval.py</code>, <code>marl/grand_tournament.py</code>, <code>marl/policies/bots.py</code>). Raw outputs of experiments 01–09 are in <code>results/raw/</code>; experiments 02, 07 and 10's vs-random numbers are as reported in PRs #13, #15, #16 and #17. Laptop 1, seed 1 throughout.
+</footer>
+</main>
+</body>
+</html>
