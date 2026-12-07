@@ -8,7 +8,7 @@ one, the learning policy owns every seat. Logs to stdout and
 <store>/<run>/log.jsonl, and to W&B when run.wandb = true. Checkpoints go to
 <store>/<run>/ckpt/ in the shared format (marl/checkpoint.py).
 
-New algos plug in through make_agent() (ppo, dqn so far).
+New algos plug in through make_agent() (ppo, dqn, nfsp so far).
 """
 import argparse
 import json
@@ -39,6 +39,12 @@ def make_agent(algo, name, obs_dim, n_actions, cfg, seed=0):
         pol = DQNPolicy(name, obs_dim, n_actions, hidden=cfg.get("hidden", [256, 256]),
                         frozen_epsilon=cfg.get("eps_end", 0.05), seed=seed)
         return pol, DQNLearner(pol, **{**cfg, "seed": seed})
+    if algo == "nfsp":
+        from marl.learners.nfsp import NFSPLearner, NFSPPolicy
+        pol = NFSPPolicy(name, obs_dim, n_actions, hidden=cfg.get("hidden", [256, 256]),
+                         frozen_epsilon=cfg.get("eps_end", 0.05), seed=seed,
+                         eta=cfg.get("eta", 0.1), eval_mode=cfg.get("eval_mode", "sample"))
+        return pol, NFSPLearner(pol, **{**cfg, "seed": seed})
     raise ValueError(f"unknown algo {algo!r}")
 
 

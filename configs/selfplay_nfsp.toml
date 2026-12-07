@@ -1,0 +1,54 @@
+# NFSP self-play against the league, same setup as selfplay_dqn.toml.
+# The best-response half is the DQN config; the average policy imitates its greedy moves.
+# Run with:  python -m marl.train configs/selfplay_nfsp.toml --set run.seed=1 run.name="nfsp-s1"
+
+[run]
+algo = "nfsp"
+laptop = "lap1"            # change per laptop: lap1 / lap2 / lap3
+seed = 1                   # 1 and 2 match PPO base-s1 and base-s2
+total_moves = 30_000_000   # cap; stop earlier once the vs-random win rate is flat for ~5M
+threads = 2                # torch threads; keep low when running several jobs per laptop
+store = "runs"             # checkpoints and logs go to <store>/<run name>/
+checkpoint_every = 1_000_000
+eval_every = 250_000
+eval_games = 400           # vs 3 random players; a random player wins 25%
+wandb = false              # true once the shared W&B project exists
+wandb_project = "buckshot-marl"
+# init_from = "runs/<run>-v3/ckpt/<checkpoint>"  # start from a (warm-started) checkpoint
+
+[env]
+n_players = 4
+n_games = 64               # games played side by side
+max_steps = 500
+
+[league]                   # who fills each seat; see marl/league.py
+latest = 0.5               # the learning network
+past = 0.4                 # a frozen snapshot of it (falls back to latest while the pool is empty)
+bot = 0.1
+bots = ["heuristic"]       # also "tit_for_tat" (shoots back) and "random"
+snapshot_every = 250_000   # moves between snapshots into the pool
+max_snapshots = 20         # oldest dropped first, so recent ones are favoured
+checkpoints = []           # extra checkpoint folders to seed the pool with
+
+[nfsp]                     # starting points to tune (configs/nfsp_screen.toml), not answers
+hidden = [256, 256]
+lr = 1e-4                  # best-response DQN learning rate
+gamma = 0.99
+buffer = 200_000           # best-response transitions kept
+batch = 256
+warmup = 20_000            # transitions before the best-response net starts learning
+train_every = 64           # one gradient step per 64 new transitions (~4 uses each)
+learn_every = 4_096        # transitions between learning rounds (64 steps each); also the log interval
+target_every = 2_000       # gradient steps between target refreshes (~128k moves)
+eps_start = 1.0
+eps_end = 0.05             # frozen snapshots play the average net, so this only documents the floor
+eps_moves = 1_000_000      # moves for epsilon to fall
+max_grad_norm = 10.0
+
+eta = 0.1                  # probability of playing the best response on a training move
+eval_mode = "sample"       # "sample" (true mixed strategy) or "argmax" (side check)
+reservoir = 1_000_000      # best-response moves kept for the average policy (~200 MB)
+avg_batch = 256
+avg_lr = 1e-4
+avg_warmup = 2_000         # reservoir rows before the average net starts learning
+avg_max_grad_norm = 10.0

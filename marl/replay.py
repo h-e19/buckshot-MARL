@@ -1,4 +1,4 @@
-"""Replay buffer for value-based learners (DQN now, NFSP and Rainbow later).
+"""Replay buffers for value-based learners (DQN now, NFSP and Rainbow later).
 
     buf = ReplayBuffer(capacity=200_000, obs_dim=148, n_actions=44, seed=1)
     buf.add(transitions)          # list[Transition], any length
@@ -6,6 +6,11 @@
 
 A ring of fixed numpy arrays: once full, each new row overwrites the oldest.
 Sampling is uniform and seeded, so the same run.seed gives the same batches.
+
+`ReservoirBuffer` is the NFSP variant: instead of forgetting old rows it keeps
+a uniform sample of the whole run, by replacing a random stored row with
+probability capacity / seen. It stores only (obs, mask, action), since the
+average policy is a classifier over best-response actions.
 
 Observations are stored as int8: every number the env produces is a whole
 number between -1 and 10, so this is exact and 4x smaller than float32
@@ -68,3 +73,51 @@ class ReplayBuffer:
                     mask=torch.as_tensor(self.mask[i]), next_mask=torch.as_tensor(self.next_mask[i]),
                     action=torch.as_tensor(self.action[i]), reward=torch.as_tensor(self.reward[i]),
                     terminated=torch.as_tensor(self.terminated[i]))
+
+
+class ReservoirBuffer:
+    """Uniform sample of (observation, mask, action) rows over a whole run.
+
+    NFSP's average policy imitates the best-response actions.  A ring buffer
+    would forget the early game; reservoir sampling instead keeps each row with
+    probability `capacity / seen`, so old and new rows stay equally represented.
+    Observations are stored as int8 for the same reason as ReplayBuffer.
+    """
+
+    def __init__(self, capacity, obs_dim, n_actions, seed=0):
+        self.capacity = int(capacity)
+        self.obs = np.zeros((self.capacity, obs_dim), np.int8)
+        self.mask = np.zeros((self.capacity, n_actions), bool)
+        self.action = np.zeros(self.capacity, np.int64)
+        self.seen = 0                 # rows offered so far (may exceed capacity)
+        self.size = 0                 # rows currently stored (<= capacity)
+        self.rng = np.random.default_rng(seed)
+
+    def __len__(self):
+        return self.size
+
+    def add(self, transitions):
+        """Offer transitions to the reservoir; each is kept with probability capacity/seen."""
+        for t in transitions:
+            if self.size < self.capacity:
+                slot = self.size
+            else:
+                j = int(self.rng.integers(0, self.seen + 1))
+                if j >= self.capacity:
+                    self.seen += 1
+                    continue
+                slot = j
+            self.obs[slot] = ReplayBuffer._int8(t.obs)
+            self.mask[slot] = np.asarray(t.mask, bool)
+            self.action[slot] = int(t.action)
+            self.seen += 1
+            if self.size < self.capacity:
+                self.size += 1
+
+    def sample(self, batch_size):
+        if self.size == 0:
+            raise ValueError("sample() called on an empty reservoir")
+        i = self.rng.integers(self.size, size=batch_size)
+        return dict(obs=torch.as_tensor(self.obs[i], dtype=torch.float32),
+                    mask=torch.as_tensor(self.mask[i]),
+                    action=torch.as_tensor(self.action[i]))

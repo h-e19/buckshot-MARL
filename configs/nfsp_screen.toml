@@ -1,0 +1,57 @@
+# NFSP tuning screen: 10 runs on seed 1, one change at a time from the defaults.
+# Run with:  python -m marl.sweep configs/nfsp_screen.toml
+# parallel = 4: one job per physical core on the 4-core laptop, threads=1, ~0.5 GB each.
+# scripts/bench_parallel.py can re-measure this on another machine.
+# Judge after the reservoir is warm and evaluation has stabilised (about 5M moves). Adopt a
+# change only if its vs-random win rate beats nfsp-default by more than ~1 point averaged over
+# the last few evaluations. Then run the chosen settings on seeds 1 and 2:
+#   python -m marl.train configs/selfplay_nfsp.toml --set run.seed=1 run.name="nfsp-s1" nfsp.eta=...
+# Memory: ~200 MB of reservoir arrays per job at reservoir 1M, plus the DQN buffer and torch.
+# The 1M reservoir is not full at 5M moves (~500k best-response rows at eta=0.1), so a 3M
+# point would be identical to `default`; reservoir size only bites on the 30M runs.
+
+[sweep]
+base = "configs/selfplay_nfsp.toml"
+parallel = 4
+prefix = "lap1-nfsp-screen"
+set = ["run.threads=1", "run.seed=1", "run.total_moves=5_000_000",
+       "run.eval_every=250_000", "run.eval_games=400", "run.checkpoint_every=1_000_000"]
+
+[[job]]
+name = "default"
+
+[[job]]
+name = "eta-0.05"
+set = ["nfsp.eta=0.05"]
+
+[[job]]
+name = "eta-0.2"
+set = ["nfsp.eta=0.2"]
+
+[[job]]
+name = "eta-0.3"
+set = ["nfsp.eta=0.3"]
+
+[[job]]
+name = "reservoir-50k"
+set = ["nfsp.reservoir=50_000"]
+
+[[job]]
+name = "reservoir-300k"
+set = ["nfsp.reservoir=300_000"]
+
+[[job]]
+name = "avg-lr-3e-5"
+set = ["nfsp.avg_lr=3e-5"]
+
+[[job]]
+name = "avg-lr-3e-4"
+set = ["nfsp.avg_lr=3e-4"]
+
+[[job]]
+name = "avg-batch-128"
+set = ["nfsp.avg_batch=128"]
+
+[[job]]
+name = "avg-batch-512"
+set = ["nfsp.avg_batch=512"]
