@@ -152,3 +152,118 @@ def test_tit_for_tat_retaliates_in_play():
     assert shots > 100
     games, labels = run_games({"tft": tft_fn, "random": random_policy}, 300, n_players=4, seed=0)
     assert summarize(games, labels)["agents"]["tft"]["win_rate"] > 0.3  # still beats random
+
+
+# --- heuristic_plus
+
+from marl.policies.bots import PLUS_DEFAULTS, HeuristicPlusPolicy  # noqa: E402
+
+
+def item(env, k):
+    return env.A_ITEM + B.UNTARGETED.index(k)
+
+
+def steal(env, k, off):
+    return env.A_STEAL + (off - 1) * len(B.STEALABLE) + B.STEALABLE.index(k)
+
+
+def test_plus_contract_tag_and_roundtrip(tmp_path):
+    pol = HeuristicPlusPolicy(name="hp1", jam="next")
+    assert isinstance(pol, Policy) and REGISTRY["heuristic_plus"] is HeuristicPlusPolicy
+    assert pol.tag == "heuristic" and pol.tag in B.TAG_NAMES  # takes the heuristic's tag slot
+    back = load_checkpoint(save_checkpoint(pol, str(tmp_path), "run", 0, *env_dims(B.BuckshotMPEnv())))
+    assert isinstance(back, HeuristicPlusPolicy) and back.name == "hp1" and back.params == pol.params
+
+
+def test_plus_always_legal_with_every_option():
+    every = dict(jam="next", jam_when="always", remote="away", target="threat", steal_beer=True,
+                 invert_below=0.5, saw_from=0.5)
+    for params in ({}, every):
+        pol = HeuristicPlusPolicy(**params)
+        fn = lambda o, m, rng, p=pol: p.act(o[None], m[None])[0][0]  # noqa: E731
+        for n in (2, 3, 4):
+            run_games({"plus": fn, "random": random_policy}, 60, n_players=n, seed=2)
+
+
+def test_plus_takes_the_kill_and_saws_only_when_it_makes_one():
+    pol = HeuristicPlusPolicy()
+    env = table()
+    env.shells, env.pub_live, env.pub_blank = [1, 1], 2, 0
+    env.inv["p0"][B.SAW] = 1
+    env.hp["p3"] = 1                       # killable without the saw: keep the saw
+    assert move(env, pol) == 3
+    env.hp["p3"], env.hp["p1"] = 4, 2      # a saw turns +1 into a kill
+    assert move(env, pol) == item(env, B.SAW)
+    env.step(item(env, B.SAW))
+    assert move(env, pol) == 1
+
+
+def test_plus_racks_with_beer_instead_of_risking_itself():
+    env = table()
+    env.shells, env.pub_live, env.pub_blank = [0, 1, 0], 1, 2   # 1/3 live
+    env.inv["p0"][B.BEER] = 1
+    assert move(env, HeuristicPlusPolicy(beer_from=0.25, beer_to=0.5)) == item(env, B.BEER)
+    assert move(env, HeuristicPlusPolicy(beer_from=1.0, beer_to=1.0, self_below=0.5)) == 0
+    assert move(env, HeuristicPlusPolicy(beer_from=1.0, beer_to=1.0, self_below=0.2)) in (1, 2, 3)
+
+
+def test_plus_jams_its_target_before_shooting():
+    env = table()
+    env.shells, env.pub_live, env.pub_blank = [1, 1], 2, 0
+    env.inv["p0"][B.JAMMER] = 1
+    env.hp["p2"] = 3                                            # weakest: the target
+    assert move(env, HeuristicPlusPolicy(jam="target")) == env.A_JAM + 1
+    env.step(env.A_JAM + 1)
+    assert move(env, HeuristicPlusPolicy(jam="target")) == 2
+    env = table()
+    env.shells, env.pub_live, env.pub_blank = [1, 1], 2, 0
+    env.inv["p0"][B.JAMMER] = 1
+    env.hp["p2"] = 1                                            # a sure kill needs no jam
+    assert move(env, HeuristicPlusPolicy(jam="target")) == 2
+
+
+def test_plus_prefers_targets_that_act_late():
+    env = table()                                               # all on 4 HP, clockwise: +1 acts next
+    env.shells, env.pub_live, env.pub_blank = [1, 1], 2, 0
+    assert move(env, HeuristicPlusPolicy(jam="none")) == 3      # +3 acts last
+    env.direction = -1                                          # counter-clockwise: +1 acts last
+    assert move(env, HeuristicPlusPolicy(jam="none")) == 1
+
+
+def test_plus_skips_a_phone_that_cannot_reveal_anything():
+    env = table()
+    env.shells, env.pub_live, env.pub_blank = [0, 1], 1, 1      # 2 shells: the phone shows nothing
+    env.inv["p0"][B.PHONE] = 1
+    assert move(env, HeuristicPlusPolicy(beer_from=1.0, beer_to=1.0)) != item(env, B.PHONE)
+    env.shells, env.pub_live, env.pub_blank = [0, 1, 0, 1], 2, 2
+    assert move(env, HeuristicPlusPolicy(jam="none")) == item(env, B.PHONE)
+
+
+def test_plus_steals_what_it_needs():
+    pol = HeuristicPlusPolicy(steal_cigs=True, steal_inverter=True)
+    env = table()
+    env.shells, env.pub_live, env.pub_blank = [0, 0], 0, 2      # sure blank
+    env.inv["p0"][B.ADREN] = 1
+    env.inv["p2"][B.INVERT] = 1
+    assert move(env, pol) == steal(env, B.INVERT, 2)            # blank -> live, then shoot
+    env.hp["p0"] = 2
+    env.inv["p1"][B.CIGS] = 1
+    assert move(env, pol) == steal(env, B.CIGS, 1)              # healing comes first
+
+
+def test_plus_never_wastes_a_saw():
+    env = table()
+    env.shells, env.pub_live, env.pub_blank = [1, 0], 1, 1
+    env.inv["p0"][B.SAW] = 1
+    env.step(item(env, B.SAW))                                  # sawed: must not shoot itself
+    assert move(env, HeuristicPlusPolicy()) in (1, 2, 3)
+
+
+def test_plus_settings_are_checked():
+    assert set(PLUS_DEFAULTS) == set(HeuristicPlusPolicy().params)
+    try:
+        HeuristicPlusPolicy(self_belw=0.3)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a misspelt setting must fail")
