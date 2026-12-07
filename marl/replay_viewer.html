@@ -81,7 +81,8 @@ select { min-width: 0; }
 .tracer { stroke-dasharray: 60; stroke-dashoffset: 60; opacity: 0; }
 .tracer.on { animation: tracer .55s ease-out forwards; }
 @keyframes tracer { 0% { stroke-dashoffset: 60; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
-.gun { transition: transform .45s cubic-bezier(.3,.7,.2,1); }
+.gun { --gc: transparent; transition: transform .5s cubic-bezier(.3,.7,.2,1), filter .35s;
+  filter: drop-shadow(0 0 .8px var(--gc)) drop-shadow(0 0 2.6px var(--gc)); }
 
 .seat {
   position: absolute; z-index: 3; width: 31%; display: flex; flex-direction: column; gap: 4px;
@@ -271,7 +272,7 @@ select { min-width: 0; }
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-  let data = null, gi = 0, fi = 0, timer = null, playing = false;
+  let data = null, gi = 0, fi = 0, timer = null, fireTimer = null, gunAngle = 0, playing = false;
 
   try {
     const raw = $("replay-data").textContent.trim();
@@ -349,26 +350,26 @@ select { min-width: 0; }
 
   function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 
-  function render(animate) {
-    const g = game(), f = g.frames[fi], tbl = f.table, prev = fi > 0 ? g.frames[fi - 1].table : null;
-    const act = f.events.find((e) => e.type === "action");
-    const actor = act ? act.actor : null;
+  // the gun turns the short way round, then fires once it is on target
+  function aimGun(angle, ms) {
+    gunAngle += ((angle - gunAngle) % 360 + 540) % 360 - 180;
+    const gun = $("gun");
+    gun.style.transitionDuration = ms + "ms";
+    gun.style.transform = `translate(50px, 46px) rotate(${gunAngle}deg)`;
+  }
+  const aimTime = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 520 / +$("speed").value);
 
+  function drawTable(tbl, prev, actor) {
+    const g = game();
     for (const seat of ["p0", "p1", "p2", "p3"]) {
       const el = $("seat-" + seat);
       if (!(seat in g.seats)) { el.hidden = true; continue; }
       el.hidden = false;
       el.style.setProperty("--c", colorOf(g.seats[seat]));
-      el.innerHTML = seatHTML(seat, tbl, animate ? prev : null, actor);
+      el.innerHTML = seatHTML(seat, tbl, prev, actor);
       el.classList.toggle("acting", seat === actor);
       el.classList.toggle("out", tbl.hp[seat] === 0);
     }
-
-    // the gun: aimed at the target on a shot, otherwise held by whoever acts next
-    const holder = actor || (tbl.turn && tbl.hp[tbl.turn] > 0 ? tbl.turn : null);
-    let angle = holder ? ANGLE[holder] + 180 : 0;
-    if (act && act.kind === "shoot") angle = ANGLE[act.target];
-    $("gun").setAttribute("transform", `translate(50 46) rotate(${angle})`);
     $("barrel").setAttribute("width", tbl.sawed ? 11 : 18);
 
     // shells: what is left in the gun, chamber first
@@ -381,6 +382,48 @@ select { min-width: 0; }
     if (tbl.inverted) flags.push("chamber inverted");
     flags.push(tbl.cw ? "turns ↻ clockwise" : "turns ↺ counter-clockwise");
     $("flags").innerHTML = flags.map((x) => `<span class="chip">${x}</span>`).join("");
+  }
+
+  function render(animate) {
+    clearTimeout(fireTimer);
+    const g = game(), f = g.frames[fi], tbl = f.table, prev = fi > 0 ? g.frames[fi - 1].table : null;
+    const act = f.events.find((e) => e.type === "action");
+    const actor = act ? act.actor : null;
+    const shot = act && act.kind === "shoot";
+
+    // the gun: aimed at the target on a shot, otherwise held by whoever acts next; it glows in its holder's color
+    const holder = actor || (tbl.turn && tbl.hp[tbl.turn] > 0 ? tbl.turn : null);
+    const aim = animate && shot ? aimTime() : 0;
+    aimGun(shot ? ANGLE[act.target] : holder ? ANGLE[holder] + 180 : 0, animate ? aimTime() : 0);
+    $("gun").style.setProperty("--gc", holder ? colorOf(g.seats[holder]) : "transparent");
+
+    // controls and ledger
+    $("scrub").value = fi;
+    $("pos").textContent = `${fi} / ${g.frames.length - 1}`;
+    const log = $("log");
+    log.querySelectorAll("li.cur").forEach((li) => li.classList.remove("cur"));
+    const cur = log.querySelector(`li[data-f="${fi}"]`);
+    if (cur) {
+      cur.classList.add("cur");
+      const top = cur.offsetTop - log.offsetTop;
+      if (top < log.scrollTop || top + cur.offsetHeight > log.scrollTop + log.clientHeight)
+        log.scrollTop = top - log.clientHeight / 3;
+    }
+
+    // while the gun turns, the table stays as it was before the shot
+    if (aim) {
+      drawTable(prev, null, actor);
+      $("result").hidden = true;
+      $("caption").innerHTML = `<span class="t">move ${act.t}</span>${act.target === actor ? `${label(actor)} turns the gun on itself…` : `${label(actor)} takes aim at ${label(act.target)}…`}`;
+      fireTimer = setTimeout(() => resolve(animate), aim);
+    } else resolve(animate);
+  }
+
+  function resolve(animate) {
+    const g = game(), f = g.frames[fi], tbl = f.table, prev = fi > 0 ? g.frames[fi - 1].table : null;
+    const act = f.events.find((e) => e.type === "action");
+    const actor = act ? act.actor : null;
+    drawTable(tbl, animate ? prev : null, actor);
 
     // caption
     const lines = f.events.filter((e) => e.type !== "end" || fi === g.frames.length - 1).map((e) => describe(e)[0]);
@@ -422,19 +465,6 @@ select { min-width: 0; }
     } else if (animate && fi > 0 && f.events.some((e) => e.type === "reload")) {
       const st = $("stamp"); st.textContent = "RELOAD"; st.style.color = "var(--bone)"; replay(st, "on");
     }
-
-    // controls and ledger
-    $("scrub").value = fi;
-    $("pos").textContent = `${fi} / ${g.frames.length - 1}`;
-    const log = $("log");
-    log.querySelectorAll("li.cur").forEach((li) => li.classList.remove("cur"));
-    const cur = log.querySelector(`li[data-f="${fi}"]`);
-    if (cur) {
-      cur.classList.add("cur");
-      const top = cur.offsetTop - log.offsetTop;
-      if (top < log.scrollTop || top + cur.offsetHeight > log.scrollTop + log.clientHeight)
-        log.scrollTop = top - log.clientHeight / 3;
-    }
   }
 
   function buildGame() {
@@ -470,7 +500,7 @@ select { min-width: 0; }
   function delay() {
     const f = game().frames[fi + 1];
     const shot = f && f.events.some((e) => e.kind === "shoot");
-    return (shot ? 1500 : 950) / +$("speed").value;
+    return (shot ? 2000 : 950) / +$("speed").value;
   }
   function stop() { playing = false; clearTimeout(timer); $("play").textContent = "Play"; }
   function tick() {
