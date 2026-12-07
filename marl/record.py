@@ -22,6 +22,7 @@ import os
 import buckshot_env as B
 import marl.learners.dqn  # noqa: F401  (registers "dqn")
 import marl.learners.ppo  # noqa: F401  (registers "ppo")
+import marl.learners.rainbow  # noqa: F401  (registers "rainbow")
 from marl.evaluate import load_players, schedule
 from marl.policies.bots import HeuristicPolicy, RandomPolicy
 from marl.runner import seat_tags

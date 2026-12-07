@@ -9,6 +9,7 @@ One TOML file per experiment. Lane B owns the format (`marl/train.py`).
 | `dqn_screen.toml` | 9-run DQN tuning screen, for `python -m marl.sweep` |
 | `selfplay_nfsp.toml` | NFSP self-play (DQN best response + average policy), same setup |
 | `nfsp_screen.toml` | 10-run NFSP tuning screen over `eta`, average-policy lr/batch, and reservoir size |
+| `selfplay_rainbow.toml` | Rainbow self-play (DQN + distributional, dueling, noisy, 3-step, prioritised replay), same setup |
 
 Override any value from the command line:
 
