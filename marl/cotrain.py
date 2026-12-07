@@ -166,7 +166,7 @@ def main(argv=None):
         print(f"learner {spec['name']} ({spec['algo']})"
               + (f" from {spec['init_from']}" if spec.get("init_from") else " from scratch"), flush=True)
     policies = [a[0] for a in agents]
-    league = League.from_config({"latest": 0.8, "past": 0.1, "bot": 0.1, **league_cfg}, policies, seed=run["seed"])
+    league = League.from_config({"latest": 0.7, "past": 0.1, "bot": 0.2, **league_cfg}, policies, seed=run["seed"])
     runner = Runner(policies, n_games=envc["n_games"], n_players=envc["n_players"],
                     seed=run["seed"], max_steps=envc["max_steps"], seater=league.seat)
 
