@@ -141,6 +141,9 @@ select { min-width: 0; }
 .shell.live { background: var(--live); border-color: var(--live); color: transparent; }
 .shell.blank { background: var(--blank); border-color: var(--blank); color: transparent; }
 .shell.chamber { outline: 1px solid var(--bulb); outline-offset: 2px; }
+.shell.seen { box-shadow: 0 0 0 1px var(--ink), 0 0 0 2.5px var(--sc), 0 0 10px var(--sc); }
+.shell.seen.pop { animation: seen .6s ease-out; }
+@keyframes seen { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
 .flags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; min-height: 1.4em; }
 .flags .chip { color: var(--bulb); border-color: color-mix(in srgb, var(--bulb) 50%, var(--rim)); }
 .count { font-variant-numeric: tabular-nums; }
@@ -393,7 +396,29 @@ select { min-width: 0; }
   }
   const aimTime = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 520 / +$("speed").value);
 
-  function drawTable(tbl, prev, actor) {
+  // shells someone has looked at (glass or phone) and that are still in the gun: index -> seat that looked.
+  // Their colors come from the table itself, so an inverter after the peek is shown too.
+  function seenAt(at) {
+    const g = game();
+    let seen = {};
+    for (let i = 0; i <= at; i++) {
+      const f = g.frames[i];
+      if (f.events.some((e) => e.type === "reload")) { seen = {}; }
+      else if (i > 0) {
+        const gone = g.frames[i - 1].table.shells.length - f.table.shells.length;
+        if (gone > 0) {
+          const next = {};
+          for (const [k, seat] of Object.entries(seen)) if (+k - gone >= 0) next[+k - gone] = seat;
+          seen = next;
+        }
+      }
+      const act = f.events.find((e) => e.type === "action");
+      if (act && act.revealed) for (const k of Object.keys(act.revealed)) seen[+k] = act.actor;
+    }
+    return seen;
+  }
+
+  function drawTable(tbl, prev, actor, at = fi) {
     const g = game();
     for (const seat of ["p0", "p1", "p2", "p3"]) {
       const el = $("seat-" + seat);
@@ -408,8 +433,14 @@ select { min-width: 0; }
 
     // shells: what is left in the gun, chamber first
     const reveal = $("reveal").checked;
-    $("shells").innerHTML = tbl.shells.map((s, i) =>
-      `<span class="shell ${reveal ? (s ? "live" : "blank") : ""} ${i === 0 ? "chamber" : ""}" title="${i === 0 ? "chamber" : "shell " + (i + 1)}">${reveal ? "" : "?"}</span>`).join("");
+    const g2 = game(), seen = seenAt(at), fresh = at === fi && prev ? seenAt(fi - 1) : seen;
+    $("shells").innerHTML = tbl.shells.map((s, i) => {
+      const by = seen[i], show = reveal || by !== undefined;
+      const cls = [show ? (s ? "live" : "blank") : "", i === 0 ? "chamber" : "", by !== undefined ? "seen" : "",
+                   by !== undefined && fresh[i] === undefined ? "pop" : ""].join(" ");
+      const title = (i === 0 ? "chamber" : "shell " + (i + 1)) + (by !== undefined ? `, seen by ${g2.seats[by]}` : "");
+      return `<span class="shell ${cls}" style="${by !== undefined ? `--sc:${colorOf(g2.seats[by])}` : ""}" title="${esc(title)}">${show ? "" : "?"}</span>`;
+    }).join("");
     $("count").innerHTML = `<span class="l">${tbl.live} live</span> · <span class="b">${tbl.blank} blank</span> left`;
     const flags = [];
     if (tbl.sawed) flags.push("sawed off ×2");
@@ -446,7 +477,7 @@ select { min-width: 0; }
 
     // while the gun turns, the table stays as it was before the shot
     if (aim) {
-      drawTable(prev, null, actor);
+      drawTable(prev, null, actor, fi - 1);
       $("result").hidden = true;
       $("caption").innerHTML = `<span class="t">move ${act.t}</span>${act.target === actor ? `${label(actor)} turns the gun on itself…` : `${label(actor)} takes aim at ${label(act.target)}…`}`;
       fireTimer = setTimeout(() => resolve(animate), aim);
