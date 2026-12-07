@@ -18,6 +18,12 @@ Per candidate, split by the bot kind it is facing (1.0 = chance, i.e. no prefere
                shoots that seat first
 plus mean place, win rate, and leader / weakest targeting as in behavior.py.
 Results are appended to --out (JSON lines), so a "before" and an "after" sit in one file.
+
+Two checks of what the agents learned from, behaviour or name tag:
+  --hide-tags name   the bots' seats show no name, only the frozen bit
+  --hide-tags all    the bots' seats show nothing at all (all 9 tag inputs 0)
+  Held-out bots (HELD_OUT, e.g. --bots grudger opportunist heuristic) were never in training
+  and always play untagged: a reply that carries over to them was learned from behaviour.
 """
 import argparse
 import json
@@ -37,6 +43,34 @@ from marl.runner import Runner
 from marl.types import env_dims
 
 DEFAULT_BOTS = ["heuristic_plus", "tit_for_tat", "bully", "kingslayer", "survivor"]
+
+
+def _held_out():
+    """Evaluation-only bots: personalities no learner trains against. Always shown untagged."""
+    from marl.policies.bots import HeuristicPlusPolicy, HeuristicPolicy
+    return {
+        # holds a grudge all game: shoots whoever has shot at it most (tit_for_tat answers the last attacker)
+        "grudger": lambda: HeuristicPlusPolicy(name="grudger", target="hostile"),
+        # finishes the weak on a sure shell, otherwise goes after whoever has been hostile
+        "opportunist": lambda: HeuristicPlusPolicy(name="opportunist", target="mixed"),
+        # the first rule bot: no item stealing, no jamming, weakest-first
+        "heuristic": lambda: HeuristicPolicy(),
+    }
+
+
+HELD_OUT = sorted(_held_out())
+
+
+def make_bots(names, hide_tags="none"):
+    """Bots by name (training bots via the league, held-out ones from _held_out), tags hidden as asked."""
+    held = _held_out()
+    bots = [held[n]() if n in held else League.from_config({"bots": [n]}, [object()]).bots[0] for n in names]
+    for b in bots:
+        if b.name in held or hide_tags in ("name", "all"):
+            b.tag = None            # no name in the observation
+        if hide_tags == "all":
+            b.frozen_tag = False    # and no frozen bit either
+    return bots
 
 
 def candidates(paths):
@@ -157,17 +191,19 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="+", help="checkpoint folders, or run folders (newest checkpoint per learner)")
     ap.add_argument("--label", default="", help='e.g. "before" or "after"')
-    ap.add_argument("--bots", nargs="*", default=DEFAULT_BOTS)
+    ap.add_argument("--bots", nargs="*", default=DEFAULT_BOTS, help=f"training bots, or held-out: {HELD_OUT}")
+    ap.add_argument("--hide-tags", choices=["none", "name", "all"], default="none")
     ap.add_argument("--games", type=int, default=4000)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", default="runs/bot_eval.jsonl")
     args = ap.parse_args(argv)
     torch.set_num_threads(args.threads)
-    bots = League.from_config({"bots": args.bots}, [object()]).bots
+    bots = make_bots(args.bots, args.hide_tags)
     rows = []
     for path in candidates(args.paths):
-        row = {"label": args.label, "bots": args.bots, **evaluate(path, bots, args.games, args.seed)}
+        row = {"label": args.label, "bots": args.bots, "hide_tags": args.hide_tags,
+               **evaluate(path, bots, args.games, args.seed)}
         rows.append(row)
         print(f"{args.label} {row['name']} ({path}): place {row['mean_place']:.3f} ± {row['se_place']:.3f}",
               flush=True)
