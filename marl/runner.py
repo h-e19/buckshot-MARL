@@ -45,6 +45,7 @@ class GameResult:
     places: dict          # seat -> finishing place (1 = winner; ties share the average)
     moves: int
     truncated: bool
+    events: list | None = None  # the env's behaviour log, only when the runner has log_events=True
 
 
 @dataclass
@@ -144,7 +145,7 @@ class Runner:
                 self.results.append(GameResult(
                     game_id=self.game_ids[g], seats={s: p.name for s, p in self.seating[g].items()},
                     places=dict(env.places), moves=env.steps,
-                    truncated=self.cut[g]))
+                    truncated=self.cut[g], events=list(env.events) if env.log_events else None))
                 self._new_game(g)
                 return
             seat = env.agent_selection

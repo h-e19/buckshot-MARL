@@ -196,7 +196,7 @@ PLUS_DEFAULTS = dict(
                             # before ending the turn (0 = off)
     remote="none",          # none, or away: flip direction when the next actor is the bigger threat
     target="score",         # opponent to shoot once kills are taken: score (the w_* weights below),
-                            # weakest, threat, hostile (whoever has shot at me most), weakest_hostile,
+                            # weakest, threat, leader (most HP), hostile (whoever has shot at me most), weakest_hostile,
                             # mixed (sure shells: weakest; unsure ones: most hostile)
     w_hp=1.0,               # score: per HP the target is below the healthiest opponent
     w_late=0.6,             # score: for acting late (0 = acts right after me, 1 = acts last): a late
@@ -304,6 +304,8 @@ class HeuristicPlusPolicy(HeuristicPolicy):
                 return max(opps, key=lambda off: (self._hostility(o, off), -hp[off]))
             if P["target"] == "threat":
                 return max(opps, key=lambda off: (self._threat(o, off), -hp[off]))
+            if P["target"] == "leader":
+                return max(opps, key=lambda off: (hp[off], self._threat(o, off)))
             if P["target"] == "hostile":
                 return max(opps, key=lambda off: (self._hostility(o, off), -hp[off]))
             if P["target"] == "weakest_hostile":
@@ -415,3 +417,30 @@ class HeuristicPlusPolicy(HeuristicPolicy):
     def load(cls, path):
         with open(os.path.join(path, "heuristic_plus.json"), encoding="utf-8") as f:
             return cls(**json.load(f))
+
+
+# Bots with a personality: heuristic_plus with one opinion turned up, each in its own tag slot,
+# so a learner can see who it is facing and learn a reply to the behaviour, not to a rule.
+BULLY = dict(target="weakest")      # always goes after the lowest-HP opponent
+KINGSLAYER = dict(target="leader")  # always goes after the opponent with the most HP
+
+
+@register("bully")
+class BullyPolicy(HeuristicPlusPolicy):
+    """heuristic_plus that preys on the weak: after any kill on offer, it shoots the opponent
+    with the least HP (ties: the bigger threat). Being low on HP next to it is dangerous."""
+    tag = "bully"
+
+    def __init__(self, name: str = "bully", **params):
+        super().__init__(name, **{**BULLY, **params})
+
+
+@register("kingslayer")
+class KingslayerPolicy(HeuristicPlusPolicy):
+    """heuristic_plus that cuts the leader down: after any kill on offer, it shoots the opponent
+    with the most HP (ties: the bigger threat, by items and a saw in hand). Being ahead next to
+    it is dangerous."""
+    tag = "kingslayer"
+
+    def __init__(self, name: str = "kingslayer", **params):
+        super().__init__(name, **{**KINGSLAYER, **params})

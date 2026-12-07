@@ -1,0 +1,100 @@
+# Co-training, balanced table: PPO, DQN and NFSP learn at the same tables, each from a
+# Sprint 2 checkpoint of similar strength (configs/README.md has the round robin).
+# Run with:  python -m marl.cotrain configs/cotrain_balanced.toml --set run.seed=1 run.name="lap1-cotrain-balanced-s1"
+# Each learner is seated as "latest", a frozen snapshot of any learner as "past", a bot as "bot";
+# tags are on, so every agent sees which algorithm (or bot) sits in each seat.
+
+[run]
+laptop = "lap1"            # change per laptop: lap1 / lap2 / lap3
+seed = 1                   # 1 and 2
+moves_per_learner = 5_000_000   # equal budget per learner; the run plays ~3x this in total
+threads = 4                # torch threads, shared by the three learners
+store = "runs"
+checkpoint_every = 1_000_000    # on the mean of the learners' move counts
+eval_every = 500_000
+eval_games = 200           # per learner, vs 3 random players
+mixed_games = 600          # learners + bots table: place, aim matrix, grudge, retaliation
+wandb = false
+wandb_project = "buckshot-marl"
+
+[env]
+n_players = 4
+n_games = 64
+max_steps = 500
+
+[league]
+latest = 0.8               # the learners (spread to even out their move budgets)
+past = 0.1                 # frozen snapshots of any learner
+bot = 0.1
+bots = ["heuristic_plus", "tit_for_tat", "bully", "kingslayer"]   # all strong; each in its own tag slot
+snapshot_every = 250_000   # every learner is frozen into the pool this often
+max_snapshots = 30         # shared by all learners: ~10 each
+balance_chunk = 200_000    # a learner this far behind the mean is seated twice as often
+
+[[learner]]
+name = "ppo"
+algo = "ppo"
+init_from = "runs/lap1-ppo148-s1/ckpt/ppo-self-8000033"   # 148 inputs from scratch, 8M moves (past its 6M jump)
+
+[[learner]]
+name = "dqn"
+algo = "dqn"
+init_from = "runs/lap1-dqn-default-s1-30m/ckpt/dqn-self-8000006"   # 8M, PR #16
+eps_start = 0.05           # already trained: no fresh exploration phase
+
+[[learner]]
+name = "nfsp"
+algo = "nfsp"
+init_from = "runs/lap1-nfsp-s1/ckpt/nfsp-self-8000009"   # 8M, PR #17
+eps_start = 0.05
+
+[ppo]                      # starting points to tune, not answers
+hidden = [256, 256]
+lr = 3e-4
+gamma = 0.99
+gae_lambda = 0.95
+clip = 0.2
+epochs = 4
+minibatch = 1024
+rollout = 8192
+vf_coef = 0.5
+ent_coef = 0.01
+max_grad_norm = 0.5
+
+[dqn]                      # starting points to tune (configs/dqn_screen.toml), not answers
+hidden = [256, 256]
+lr = 1e-4                  # screened: 3e-5, 3e-4
+gamma = 0.99
+buffer = 200_000           # transitions kept; screened: 50k, 1M
+batch = 256
+warmup = 20_000            # transitions before learning starts
+train_every = 64           # one gradient step per 64 new transitions (~4 uses each)
+learn_every = 4_096        # transitions between learning rounds (64 steps each); also the log interval
+target_every = 2_000       # gradient steps between target refreshes (~128k moves); screened: 500, 8000
+eps_start = 1.0
+eps_end = 0.05             # also what frozen snapshots of it play with
+eps_moves = 1_000_000      # moves for epsilon to fall; screened: 250k, 3M
+max_grad_norm = 10.0
+
+[nfsp]                     # starting points to tune (configs/nfsp_screen.toml), not answers
+hidden = [256, 256]
+lr = 1e-4                  # best-response DQN learning rate
+gamma = 0.99
+buffer = 200_000           # best-response transitions kept
+batch = 256
+warmup = 20_000            # transitions before the best-response net starts learning
+train_every = 64           # one gradient step per 64 new transitions (~4 uses each)
+learn_every = 4_096        # transitions between learning rounds (64 steps each); also the log interval
+target_every = 2_000       # gradient steps between target refreshes (~128k moves)
+eps_start = 1.0
+eps_end = 0.05             # frozen snapshots play the average net, so this only documents the floor
+eps_moves = 1_000_000      # moves for epsilon to fall
+max_grad_norm = 10.0
+
+eta = 0.1                  # probability of playing the best response on a training move
+eval_mode = "sample"       # "sample" (true mixed strategy) or "argmax" (side check)
+reservoir = 1_000_000      # best-response moves kept for the average policy (~200 MB)
+avg_batch = 256
+avg_lr = 1e-4
+avg_warmup = 2_000         # reservoir rows before the average net starts learning
+avg_max_grad_norm = 10.0
