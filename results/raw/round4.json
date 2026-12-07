@@ -1,0 +1,86 @@
+{
+"B3 hostile": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2,
+"jam": "threat",
+"target": "hostile"
+}
+},
+"score hp1 late0.6": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2,
+"jam": "threat",
+"target": "score",
+"w_hp": 1,
+"w_late": 0.6
+}
+},
+"score hp1 late1.5": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2,
+"jam": "threat",
+"target": "score",
+"w_hp": 1,
+"w_late": 1.5
+}
+},
+"score hp1 late0.6 host0.5": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2,
+"jam": "threat",
+"target": "score",
+"w_hp": 1,
+"w_late": 0.6,
+"w_host": 0.5
+}
+},
+"score hp0.3 late0.6 host1": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2,
+"jam": "threat",
+"target": "score",
+"w_hp": 0.3,
+"w_late": 0.6,
+"w_host": 1
+}
+},
+"score hp1 late3": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2,
+"jam": "threat",
+"target": "score",
+"w_hp": 1,
+"w_late": 3
+}
+}
+}

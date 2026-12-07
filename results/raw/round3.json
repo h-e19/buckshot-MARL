@@ -1,0 +1,69 @@
+{
+"B2": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2
+}
+},
+"B2 target=hostile": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2,
+"target": "hostile"
+}
+},
+"B2 target=weakest_hostile": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2,
+"target": "weakest_hostile"
+}
+},
+"B2 target=mixed": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2,
+"target": "mixed"
+}
+},
+"B2 mixed jam=threat": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2,
+"target": "mixed",
+"jam": "threat"
+}
+},
+"B2 hostile jam=threat": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5,
+"beer_to": 0.6,
+"invert_below": 0.5,
+"remote": "away",
+"self_below": 0.2,
+"target": "hostile",
+"jam": "threat"
+}
+}
+}

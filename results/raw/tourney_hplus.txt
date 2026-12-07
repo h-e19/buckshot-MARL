@@ -1,0 +1,44 @@
+4200 games, 0 truncated
+                      player  ordinal      mu  sigma   seats    win  place
+              lap1-ppo-v3-s1    25.20   30.05   1.62    2400  0.375   2.22
+            heuristic_plus-0    21.96   26.75   1.60    2400  0.250   2.31
+              lap1-ppo-v3-s2    21.87   26.72   1.62    2400  0.416   2.17
+  lap1-dqn-screen-target-500    21.52   26.35   1.61    2400  0.288   2.36
+                   heuristic    19.69   24.53   1.61    2400  0.102   2.75
+     lap1-dqn-screen-default    17.03   21.83   1.60    2400  0.300   2.39
+                      random    13.02   17.94   1.64    2400  0.019   3.29
+
+games 4200  mean actions 51.4  truncated 0  first-mover win rate 0.257
+agents:
+   heuristic  games   2400  win 0.102  mean place 2.75
+  heuristic_plus-0  games   2400  win 0.250  mean place 2.31
+  lap1-dqn-screen-default  games   2400  win 0.300  mean place 2.39
+  lap1-dqn-screen-target-500  games   2400  win 0.288  mean place 2.36
+  lap1-ppo-v3-s1  games   2400  win 0.375  mean place 2.22
+  lap1-ppo-v3-s2  games   2400  win 0.416  mean place 2.17
+      random  games   2400  win 0.019  mean place 3.29
+shoot self, by chance the chamber is live (actor's view):
+    sure blank: 0.874  (n=15393)
+         <=1/3: 0.236  (n=4750)
+       1/3-1/2: 0.075  (n=18579)
+       1/2-2/3: 0.036  (n=12560)
+          >2/3: 0.035  (n=5120)
+     sure live: 0.021  (n=33146)
+targeting vs random (1.0 = no preference): leader 0.64  weakest 1.41  over 38411 shots where opponents' HP differed (33831 of 72242 shots at others left out: all equal HP)
+shooting back (1.0 = chance): retaliation 1.04 over 36644 shots  grudge 1.08 over 28852 shots
+aggression (shots, jams, steals) actor -> target:
+   heuristic -> heuristic_plus-0: 2148, lap1-dqn-screen-default: 1885, lap1-dqn-screen-target-500: 1974, lap1-ppo-v3-s1: 1816, lap1-ppo-v3-s2: 1715, random: 1760
+  heuristic_plus-0 -> heuristic: 3160, lap1-dqn-screen-default: 2814, lap1-dqn-screen-target-500: 2594, lap1-ppo-v3-s1: 2590, lap1-ppo-v3-s2: 2616, random: 2338
+  lap1-dqn-screen-default -> heuristic: 2764, heuristic_plus-0: 3374, lap1-dqn-screen-target-500: 3109, lap1-ppo-v3-s1: 2679, lap1-ppo-v3-s2: 2499, random: 2021
+  lap1-dqn-screen-target-500 -> heuristic: 2975, heuristic_plus-0: 3280, lap1-dqn-screen-default: 3241, lap1-ppo-v3-s1: 2887, lap1-ppo-v3-s2: 2821, random: 2236
+  lap1-ppo-v3-s1 -> heuristic: 2841, heuristic_plus-0: 3240, lap1-dqn-screen-default: 3225, lap1-dqn-screen-target-500: 2915, lap1-ppo-v3-s2: 2838, random: 2224
+  lap1-ppo-v3-s2 -> heuristic: 3109, heuristic_plus-0: 3501, lap1-dqn-screen-default: 3013, lap1-dqn-screen-target-500: 3064, lap1-ppo-v3-s1: 3152, random: 2204
+      random -> heuristic: 1303, heuristic_plus-0: 1481, lap1-dqn-screen-default: 1473, lap1-dqn-screen-target-500: 1533, lap1-ppo-v3-s1: 1418, lap1-ppo-v3-s2: 1446
+item use per 100 actions:
+   heuristic: glass 10.65, phone 10.2, saw 7.92, cigs 6.22, inverter 5.11, steal:glass 4.97, steal:saw 2.83, jammer 2.56
+  heuristic_plus-0: glass 9.37, phone 9.06, saw 8.32, inverter 7.08, beer 5.94, cigs 5.62, jammer 4.53, steal:glass 3.12, steal:cigs 2.79, steal:saw 1.89, steal:inverter 0.89
+  lap1-dqn-screen-default: phone 8.44, saw 8.41, beer 7.45, glass 6.07, jammer 5.84, inverter 5.82, cigs 4.78, remote 4.22, steal:cigs 3.77, steal:saw 2.62, steal:glass 0.57, steal:remote 0.41, steal:inverter 0.27, steal:phone 0.21, steal:beer 0.19
+  lap1-dqn-screen-target-500: saw 8.45, phone 8.37, beer 7.9, glass 7.89, inverter 7.78, jammer 6.26, cigs 5.07, remote 4.01, steal:cigs 3.08, steal:saw 2.34, steal:glass 0.87, steal:inverter 0.41, steal:beer 0.32, steal:remote 0.14, steal:phone 0.08
+  lap1-ppo-v3-s1: glass 8.59, phone 8.14, saw 8.03, inverter 7.23, beer 6.35, jammer 6.08, cigs 5.26, remote 3.41, steal:cigs 3.26, steal:saw 1.66, steal:glass 1.4, steal:inverter 0.64, steal:beer 0.46, steal:remote 0.34, steal:phone 0.15
+  lap1-ppo-v3-s2: glass 8.81, saw 7.91, phone 7.79, jammer 6.55, inverter 6.36, beer 6.07, cigs 5.21, steal:cigs 3.31, remote 3.08, steal:saw 2.27, steal:glass 1.21, steal:beer 0.39, steal:remote 0.36, steal:inverter 0.25, steal:phone 0.14
+      random: inverter 6.3, phone 6.28, beer 6.2, glass 5.2, saw 4.64, remote 4.07, jammer 3.9, cigs 3.79, steal:beer 1.98, steal:inverter 1.87, steal:phone 1.71, steal:remote 1.56, steal:cigs 1.37, steal:glass 1.33, steal:saw 1.24

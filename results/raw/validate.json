@@ -1,0 +1,36 @@
+{
+"old heuristic": {
+"cls": "old"
+},
+"plus v1 (first draft)": {
+"cls": "plus",
+"params": {
+"self_below": 0.5,
+"self_below_hp1": 0.5,
+"beer_to": 0.5,
+"saw_from": 1.0,
+"invert_below": 0.0,
+"jam": "strongest",
+"target": "weakest"
+}
+},
+"plus final": {
+"cls": "plus"
+},
+"ppo-v3-s1": {
+"cls": "ckpt",
+"path": "C:/Users/hamza/Documents/buckshot-MARL/runs/lap1-ppo-v3-s1/ckpt/ppo-self-10000028"
+},
+"ppo-v3-s2": {
+"cls": "ckpt",
+"path": "C:/Users/hamza/Documents/buckshot-MARL/runs/lap1-ppo-v3-s2/ckpt/ppo-self-10000006"
+},
+"dqn-default": {
+"cls": "ckpt",
+"path": "C:/Users/hamza/AppData/Local/Temp/claude/s/230912450282/scratchpad/dqn-wt/runs/lap1-dqn-screen-default/ckpt/dqn-self-5000010"
+},
+"dqn-target500": {
+"cls": "ckpt",
+"path": "C:/Users/hamza/AppData/Local/Temp/claude/s/230912450282/scratchpad/dqn-wt/runs/lap1-dqn-screen-target-500/ckpt/dqn-self-5000000"
+}
+}

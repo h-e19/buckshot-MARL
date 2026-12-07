@@ -1,0 +1,141 @@
+{
+"old-heuristic": {
+"cls": "old"
+},
+"plus-default": {
+"cls": "plus"
+},
+"self_below=0.4": {
+"cls": "plus",
+"params": {
+"self_below": 0.4
+}
+},
+"self_below=0.6": {
+"cls": "plus",
+"params": {
+"self_below": 0.6
+}
+},
+"self_hp1=0.34": {
+"cls": "plus",
+"params": {
+"self_below_hp1": 0.34
+}
+},
+"self_hp1=0.2": {
+"cls": "plus",
+"params": {
+"self_below_hp1": 0.2
+}
+},
+"self_hp1=0": {
+"cls": "plus",
+"params": {
+"self_below_hp1": 0.0
+}
+},
+"beer=off": {
+"cls": "plus",
+"params": {
+"beer_from": 1.0,
+"beer_to": 1.0
+}
+},
+"beer=0-0.5": {
+"cls": "plus",
+"params": {
+"beer_from": 0.0
+}
+},
+"beer=0.25-0.6": {
+"cls": "plus",
+"params": {
+"beer_to": 0.6
+}
+},
+"saw_from=0.67": {
+"cls": "plus",
+"params": {
+"saw_from": 0.67
+}
+},
+"saw_from=0.5": {
+"cls": "plus",
+"params": {
+"saw_from": 0.5
+}
+},
+"invert<0.34": {
+"cls": "plus",
+"params": {
+"invert_below": 0.34
+}
+},
+"invert<0.5": {
+"cls": "plus",
+"params": {
+"invert_below": 0.5
+}
+},
+"jam=next": {
+"cls": "plus",
+"params": {
+"jam": "next"
+}
+},
+"jam=threat": {
+"cls": "plus",
+"params": {
+"jam": "threat"
+}
+},
+"jam=none": {
+"cls": "plus",
+"params": {
+"jam": "none"
+}
+},
+"jam_when=always": {
+"cls": "plus",
+"params": {
+"jam_when": "always"
+}
+},
+"remote=away": {
+"cls": "plus",
+"params": {
+"remote": "away"
+}
+},
+"target=threat": {
+"cls": "plus",
+"params": {
+"target": "threat"
+}
+},
+"steal_cigs=F": {
+"cls": "plus",
+"params": {
+"steal_cigs": false
+}
+},
+"steal_beer=T": {
+"cls": "plus",
+"params": {
+"steal_beer": true
+}
+},
+"steal_inv=F": {
+"cls": "plus",
+"params": {
+"steal_inverter": false
+}
+},
+"steal_jam=F": {
+"cls": "plus",
+"params": {
+"steal_jam": false
+}
+}
+}
