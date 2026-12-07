@@ -200,3 +200,14 @@ def test_random_seats_show_only_the_frozen_bit():
     p0, p1 = tags[:B.TAG_PER_SEAT], tags[B.TAG_PER_SEAT:2 * B.TAG_PER_SEAT]   # +1 and +2 from p3
     assert p0[:-1].sum() == 0 and p0[-1] == 1
     assert p1[B.TAG_NAMES.index("survivor")] == 1 and p1[-1] == 1
+
+
+@pytest.mark.parametrize("hide", ["none", "name", "all"])
+def test_bot_eval_hides_tags(hide):
+    from marl.runner import seat_tags
+    bots = bot_eval.make_bots(["tit_for_tat", "grudger"], hide)
+    opts = seat_tags({"p0": bots[0], "p1": bots[1]})
+    assert opts["tags"]["p0"] == (None if hide != "none" else "tit_for_tat")
+    assert opts["tags"]["p1"] is None                      # held-out bots are always untagged
+    assert opts["frozen"]["p0"] == (hide != "all") and opts["frozen"]["p1"] == (hide != "all")
+    assert bot_eval.make_bots(["tit_for_tat"])[0].tag == "tit_for_tat"  # fresh bots: hiding didn't leak
