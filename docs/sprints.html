@@ -258,7 +258,7 @@ python -m marl.train configs/selfplay_dqn.toml --set run.seed=2 run.name="dqn-s2
   <p><b>Decision: keep the defaults.</b> No change beats the default by the ~1 point bar. Target refresh every 500 learns fastest (0.75 by 0.5M) but settles at the same level; it looked +1.6 ahead at 4.5M and dropped back by 5M, which is the noise the "several checks" rule is there for. Clearly worse, so dropped: target every 8,000 (slow start, lowest at 5M) and lr 3e-5. The rest sit within a point of the default, inside PPO's seed spread. Already at 0.835, DQN meets its Sprint 1 bar (≥ 0.80) on seed 1. NFSP inherits these defaults.</p>
   <p><b>Ignore the move-0 number.</b> An untrained DQN plays almost the same move every turn, so its first win rate is luck of the initial weights: 0.66 if that move is "shoot an opponent", 0.03–0.07 if it is "shoot yourself". Seed 1 happens to start at 0.64, then dips while ε is high (0.49 at 250k) before climbing. Compare runs from 1M moves on.</p>
   <p><b>Step 2 · Real runs.</b> The chosen settings on <b>seeds 1 and 2</b>, matching PPO's <code>base-s1</code> and <code>base-s2</code>. Same seed means the same sequence of shell loads, item deals and seatings, so DQN against PPO compares algorithms, not luck. Run to 30M moves or until flat (about 3 h, as PPO took).</p>
-  <p class="muted" style="margin-bottom:0">NFSP is built on DQN: it inherits DQN's chosen settings and screens only its own (η, reservoir size), after DQN's screen is done.</p>
+  <p class="muted" style="margin-bottom:0">NFSP is built on DQN: it inherits DQN's chosen settings and screens only its own knobs (η, average-policy lr and batch, reservoir size). That 10-run screen is in Sprint 2, and it also keeps the defaults.</p>
 </div>
 <div class="callout"><b>Sprint 1 demo</b>Heuristic beats random in a tournament with ratings. Runner tests pass and throughput is measured. DQN beats random. Merge all three lanes into <code>main</code>.</div>
 
@@ -284,12 +284,44 @@ python -m marl.train configs/selfplay_dqn.toml --set run.seed=2 run.name="dqn-s2
     <dt>Until the pool lands</dt><dd>Seat the latest PPO everywhere.</dd></dl></div>
   <div class="task"><h4><i class="who" style="background:var(--c)"></i>C · DQN, NFSP &amp; Rainbow</h4>
     <ul>
-      <li>NFSP on top of A's DQN: average-policy network, reservoir buffer, mixing parameter η. Registered as <code>"nfsp"</code>; same <code>silence_tag_inputs</code> rule.</li>
-      <li>NFSP uses DQN's chosen settings. Screen only its own (η, reservoir size) the same way, then self-play on seeds 1 and 2 with the same stopping rule. Switch DQN and NFSP onto A's opponent pool (<code>league.py</code>, now in <code>main</code>).</li>
+      <li><b>Built and screened:</b> NFSP on top of A's DQN — average-policy network, reservoir buffer, mixing parameter η. Registered as <code>"nfsp"</code>; same <code>silence_tag_inputs</code> rule. 13 tests; full suite 100 passed.</li>
+      <li>NFSP uses DQN's chosen settings. A 10-run screen of its own knobs (η, average-policy lr/batch, reservoir) kept the defaults — see the card below. Self-play on seeds 1 and 2 to 30M moves is left for the stronger laptop. Switch DQN and NFSP onto A's opponent pool (<code>league.py</code>, now in <code>main</code>).</li>
       <li>Tournament with <code>marl.evaluate</code>: DQN and NFSP against PPO <code>base-s1</code> and <code>base-s2</code> (warm-started to 148), the heuristic and random bots.</li>
       <li>Behaviour profile for each from the same report (self-shot curve, weakest and leader targeting, retaliation), side by side with PPO's.</li>
     </ul>
     <dl><dt>Done when</dt><dd>DQN and NFSP both finish ahead of the heuristic bot on mean place in A's tournament, with their behaviour profiles written up.</dd></dl></div>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">NFSP tuning: screen, defaults kept</h3>
+  <p><b>Step 1 · Screen.</b> 10 runs, seed 1, 5M moves each, 4 at a time (2.6 h; ~1,000–1,450 moves/s per run). NFSP inherits DQN's chosen settings, so the screen changes only what NFSP adds: the mixing parameter η (how often it plays its best reply instead of its average), the average-policy learning rate and batch, and the reservoir. The reservoir stores the best-response moves the average policy imitates; at η 0.1 it gains ~100k rows per 1M moves.</p>
+  <div class="scroll"><table>
+    <tr><th>Setting</th><th>Default</th><th>Also try</th><th>Why it matters</th></tr>
+    <tr><td>Mixing η</td><td>0.1</td><td>0.05, 0.2, 0.3</td><td>Higher η = more best-reply data for the average net, less time playing the average</td></tr>
+    <tr><td>Average-policy lr</td><td>1e-4</td><td>3e-5, 3e-4</td><td>Separate from DQN's; it fits a supervised target, not a Q-value</td></tr>
+    <tr><td>Average-policy batch</td><td>256</td><td>128, 512</td><td>Noisier vs steadier supervised updates</td></tr>
+    <tr><td>Reservoir</td><td>1M rows</td><td>50k, 300k</td><td>How much of its own past the average policy remembers</td></tr>
+  </table></div>
+  <p>Kept fixed: DQN's screen winners (network [256,256], lr 1e-4, γ 0.99, buffer 200k, target every 2,000, ε over 1M) and the same evaluation as DQN and PPO: 400 games vs 3 random players every 250k moves. NFSP is scored while sampling its average policy.</p>
+  <p><b>Screen results</b> (laptop 1, seed 1, 5M moves each; all 10 at 4 jobs per batch, 2.6 h). Win rate vs 3 random players; "settled" averages the last 6 checks (3.75–5M moves), after ε has bottomed out. Place is mean finish (random = 2.5).</p>
+  <div class="scroll"><table>
+    <tr><th>Run</th><th>Settled</th><th>vs default</th><th>Place</th><th>at 1M</th><th>at 2.5M</th><th>First ≥ 0.75</th></tr>
+    <tr><td><b>η 0.3</b></td><td><b>0.815</b></td><td>+0.4</td><td>1.33</td><td>0.69</td><td>0.75</td><td>2.5M</td></tr>
+    <tr><td><b>default</b></td><td><b>0.812</b></td><td>0</td><td>1.35</td><td>0.65</td><td>0.78</td><td>1.5M</td></tr>
+    <tr><td>avg lr 3e-4</td><td>0.807</td><td>−0.5</td><td>1.36</td><td>0.69</td><td>0.75</td><td>2.25M</td></tr>
+    <tr><td>η 0.2</td><td>0.803</td><td>−0.9</td><td>1.36</td><td>0.69</td><td>0.73</td><td>1.75M</td></tr>
+    <tr><td>avg batch 512</td><td>0.803</td><td>−0.9</td><td>1.37</td><td>0.72</td><td>0.80</td><td>1.75M</td></tr>
+    <tr><td>reservoir 50k</td><td>0.794</td><td>−1.8</td><td>1.40</td><td>0.65</td><td>0.75</td><td>2.25M</td></tr>
+    <tr><td>reservoir 300k</td><td>0.793</td><td>−1.9</td><td>1.38</td><td>0.65</td><td>0.78</td><td>1.5M</td></tr>
+    <tr><td>avg lr 3e-5</td><td>0.787</td><td>−2.5</td><td>1.40</td><td>0.65</td><td>0.74</td><td>3.0M</td></tr>
+    <tr><td>avg batch 128</td><td>0.786</td><td>−2.6</td><td>1.40</td><td>0.69</td><td>0.76</td><td>2.0M</td></tr>
+    <tr><td>η 0.05</td><td>0.778</td><td>−3.3</td><td>1.41</td><td>0.70</td><td>0.75</td><td>2.25M</td></tr>
+  </table></div>
+  <p><b>Decision: keep the defaults.</b> No change clears the ~1 point bar. η 0.3 is nominally first on both columns, but +0.4 points is half a standard error of a six-check mean (a 400-game check is worth ~2 points), and it does not justify a separate 30M pair. The only clear regression is η 0.05 (−3.3, ~4 standard errors): too few best-response moves reach the average net. η 0.2 and 0.3 also fill the 1M reservoir inside 5M moves (999k and 1.00M), where the default 0.1 only reaches ~498k — so reservoir capacity is not yet the limit.</p>
+  <p><b>Low SL loss is not better play.</b> Reservoir 50k has the best-looking supervised numbers of the whole screen (loss 0.864, accuracy 0.690, entropy 0.971) by memorising recent play, and sits 1.8 points down: a narrow average net is easy to fit and easy to exploit. avg lr 3e-4 also fits best (loss 1.201, accuracy 0.542) and does not play better.</p>
+  <p><b>What training looked like</b> (default): ε falls 1.0 → 0.05 over the first 1M moves; RL loss stays flat at 0.009–0.017 while q_mean rises 0.00 → 0.47; the average net settles at loss ~1.26, accuracy ~0.51, entropy ~1.27 nats (about 3.6 effective actions out of 44), so it learns a real mixed strategy rather than collapsing. Unlike DQN, win rate is still climbing at 5M (0.812 / 0.843 / 0.840 at 4M / 4.5M / 5M), which is why the long runs are still worth doing.</p>
+  <p><b>Against DQN:</b> DQN's default settled at 0.835 on the same screen, ~2 points ahead of NFSP's 0.812 at 5M. NFSP is also being scored while sampling its average policy rather than playing a sharp best reply, so the vs-random number undersells it; whether the average is harder to exploit is for the tournament and the 30M runs.</p>
+  <p><b>Step 2 · Real runs.</b> The defaults on <b>seeds 1 and 2</b>, 30M moves or until flat — the same rule as DQN. Deferred to the stronger laptop; this branch carries the screen and its 1M–5M checkpoints.</p>
+  <p class="muted" style="margin-bottom:0">Reservoir size is the one thing this screen cannot settle: at 30M even the 1M default will wrap (η 0.1 adds ~100k rows per 1M moves), so the long runs are the first real test of it.</p>
 </div>
 <div class="callout"><b>Sprint 2 demo</b>A first rating table with PPO, DQN, NFSP snapshots and the bots, plus each one's behaviour profile.</div>
 
