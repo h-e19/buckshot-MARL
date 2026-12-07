@@ -1,0 +1,33 @@
+{
+  "algo": "ppo",
+  "name": "ppo-self",
+  "moves": 30000063,
+  "obs_dim": 148,
+  "n_actions": 44,
+  "env_version": "buckshot_mp_v3",
+  "config": {
+    "ppo": {
+      "hidden": [
+        256,
+        256
+      ],
+      "lr": 0.0003,
+      "gamma": 0.99,
+      "gae_lambda": 0.95,
+      "clip": 0.2,
+      "epochs": 4,
+      "minibatch": 1024,
+      "rollout": 8192,
+      "vf_coef": 0.5,
+      "ent_coef": 0.01,
+      "max_grad_norm": 0.5
+    },
+    "env": {
+      "n_players": 4,
+      "n_games": 64,
+      "max_steps": 500
+    }
+  },
+  "created": "2026-12-06T08:29:52+05:00",
+  "warm_started_from": "C:\\Users\\hamza\\Documents\\buckshot-MARL\\runs\\lap1-night-base-s2\\ckpt\\ppo-self-30000063"
+}

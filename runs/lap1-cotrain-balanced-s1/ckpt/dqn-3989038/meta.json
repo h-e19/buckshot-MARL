@@ -1,0 +1,35 @@
+{
+  "algo": "dqn",
+  "name": "dqn",
+  "moves": 3989038,
+  "obs_dim": 148,
+  "n_actions": 44,
+  "env_version": "buckshot_mp_v3",
+  "config": {
+    "dqn": {
+      "hidden": [
+        256,
+        256
+      ],
+      "lr": 0.0001,
+      "gamma": 0.99,
+      "buffer": 200000,
+      "batch": 256,
+      "warmup": 20000,
+      "train_every": 64,
+      "learn_every": 4096,
+      "target_every": 2000,
+      "eps_start": 0.05,
+      "eps_end": 0.05,
+      "eps_moves": 1000000,
+      "max_grad_norm": 10.0
+    },
+    "env": {
+      "n_players": 4,
+      "n_games": 128,
+      "max_steps": 500
+    },
+    "cotrain": "lap1-cotrain-balanced-s1"
+  },
+  "created": "2026-12-07T17:33:06+05:00"
+}

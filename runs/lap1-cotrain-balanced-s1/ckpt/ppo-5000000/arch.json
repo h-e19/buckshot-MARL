@@ -1,0 +1,1 @@
+{"name": "ppo", "obs_dim": 148, "n_actions": 44, "hidden": [256, 256]}

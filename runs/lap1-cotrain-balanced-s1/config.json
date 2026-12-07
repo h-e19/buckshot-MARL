@@ -1,0 +1,114 @@
+{
+  "run": {
+    "laptop": "lap1",
+    "seed": 1,
+    "moves_per_learner": 5000000,
+    "threads": 4,
+    "store": "runs",
+    "checkpoint_every": 1000000,
+    "eval_every": 1000000,
+    "eval_games": 200,
+    "mixed_games": 600,
+    "wandb": false,
+    "wandb_project": "buckshot-marl",
+    "name": "lap1-cotrain-balanced-s1"
+  },
+  "env": {
+    "n_players": 4,
+    "n_games": 128,
+    "max_steps": 500
+  },
+  "league": {
+    "latest": 0.7,
+    "past": 0.1,
+    "bot": 0.2,
+    "bots": [
+      "heuristic_plus",
+      "tit_for_tat",
+      "bully",
+      "kingslayer",
+      "survivor"
+    ],
+    "snapshot_every": 250000,
+    "max_snapshots": 30,
+    "balance_chunk": 200000
+  },
+  "learner": [
+    {
+      "name": "ppo",
+      "algo": "ppo",
+      "init_from": "runs/lap1-ppo148-s1/ckpt/ppo-self-8000033"
+    },
+    {
+      "name": "dqn",
+      "algo": "dqn",
+      "init_from": "runs/lap1-dqn-default-s1-30m/ckpt/dqn-self-8000006",
+      "eps_start": 0.05
+    },
+    {
+      "name": "nfsp",
+      "algo": "nfsp",
+      "init_from": "runs/lap1-nfsp-s1/ckpt/nfsp-self-8000009",
+      "eps_start": 0.05
+    }
+  ],
+  "ppo": {
+    "hidden": [
+      256,
+      256
+    ],
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "epochs": 4,
+    "minibatch": 1024,
+    "rollout": 8192,
+    "vf_coef": 0.5,
+    "ent_coef": 0.01,
+    "max_grad_norm": 0.5
+  },
+  "dqn": {
+    "hidden": [
+      256,
+      256
+    ],
+    "lr": 0.0001,
+    "gamma": 0.99,
+    "buffer": 200000,
+    "batch": 256,
+    "warmup": 20000,
+    "train_every": 64,
+    "learn_every": 4096,
+    "target_every": 2000,
+    "eps_start": 1.0,
+    "eps_end": 0.05,
+    "eps_moves": 1000000,
+    "max_grad_norm": 10.0
+  },
+  "nfsp": {
+    "hidden": [
+      256,
+      256
+    ],
+    "lr": 0.0001,
+    "gamma": 0.99,
+    "buffer": 200000,
+    "batch": 256,
+    "warmup": 20000,
+    "train_every": 64,
+    "learn_every": 4096,
+    "target_every": 2000,
+    "eps_start": 1.0,
+    "eps_end": 0.05,
+    "eps_moves": 1000000,
+    "max_grad_norm": 10.0,
+    "eta": 0.1,
+    "eval_mode": "sample",
+    "reservoir": 1000000,
+    "avg_batch": 256,
+    "avg_lr": 0.0001,
+    "avg_warmup": 2000,
+    "avg_max_grad_norm": 10.0
+  }
+}
