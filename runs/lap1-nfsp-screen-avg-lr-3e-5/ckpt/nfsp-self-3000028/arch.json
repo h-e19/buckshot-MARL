@@ -1,0 +1,1 @@
+{"name": "nfsp-self", "obs_dim": 148, "n_actions": 44, "hidden": [256, 256], "frozen_epsilon": 0.05, "seed": 1, "eta": 0.1, "eval_mode": "sample"}
