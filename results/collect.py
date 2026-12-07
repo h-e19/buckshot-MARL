@@ -110,7 +110,9 @@ for ln in open(os.path.join(HERE, "bot_eval.jsonl"), encoding="utf-8"):
     add(STAGE[r["label"]], "results/bot_eval.jsonl", **r)
 
 # 12 the co-training run's own evaluations (every 1M moves per learner)
-for ln in open(os.path.join(ROOT, "runs/lap1-cotrain-balanced-s1/log.jsonl"), encoding="utf-8"):
+# (the run log lives with the checkpoints on branch a/s3-cotrain; skipped where it is absent)
+log = os.path.join(ROOT, "runs/lap1-cotrain-balanced-s1/log.jsonl")
+for ln in open(log, encoding="utf-8") if os.path.exists(log) else []:
     r = json.loads(ln)
     if "ppo/mixed/place" in r:
         add("12 co-training run", "runs/lap1-cotrain-balanced-s1/log.jsonl",
