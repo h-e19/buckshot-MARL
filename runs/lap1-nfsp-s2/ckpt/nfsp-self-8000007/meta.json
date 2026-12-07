@@ -1,7 +1,7 @@
 {
   "algo": "nfsp",
   "name": "nfsp-self",
-  "moves": 7000014,
+  "moves": 8000007,
   "obs_dim": 148,
   "n_actions": 44,
   "env_version": "buckshot_mp_v3",
@@ -37,5 +37,5 @@
       "max_steps": 500
     }
   },
-  "created": "2026-12-07T12:36:28+05:00"
+  "created": "2026-12-07T12:53:15+05:00"
 }
