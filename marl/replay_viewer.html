@@ -112,6 +112,23 @@ select { min-width: 0; }
 .chip b { color: var(--bone); font-weight: 500; }
 .chip.warn { color: var(--live); border-color: var(--live); }
 .chip.next { color: var(--bulb); border-color: var(--bulb); }
+.items { display: flex; flex-wrap: wrap; gap: 3px; }
+.item { position: relative; display: grid; place-items: center; width: clamp(16px, 3.8cqi, 26px); aspect-ratio: 1;
+  max-width: 100%; border: 1px solid var(--rim); border-radius: 3px; color: var(--bone);
+  background: color-mix(in srgb, var(--felt) 70%, var(--ink)); }
+.item svg { width: 74%; height: 74%; }
+.item b { position: absolute; right: -4px; top: -5px; min-width: 1.35em; padding: 0 2px; border-radius: 6px;
+  background: var(--bulb); color: var(--ink); font-size: .8em; font-weight: 700; line-height: 1.35em; text-align: center; }
+.ii { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.22em; margin-right: 2px; }
+.token { position: absolute; z-index: 4; width: clamp(30px, 8cqi, 54px); aspect-ratio: 1; display: grid; place-items: center;
+  transform: translate(-50%, -50%); border: 2px solid var(--tc, var(--bulb)); border-radius: 6px; color: var(--bone);
+  background: var(--ink); box-shadow: 0 0 18px color-mix(in srgb, var(--tc, var(--bulb)) 55%, transparent);
+  pointer-events: none; opacity: 0; }
+.token svg { width: 70%; height: 70%; }
+.trail { stroke-dasharray: 2 2.5; opacity: 0; }
+.seat.robbed { animation: robbed .9s; }
+@keyframes robbed { 0%, 100% { background: color-mix(in srgb, var(--ink) 82%, transparent); }
+  30% { background: color-mix(in srgb, var(--bulb) 30%, var(--ink)); } }
 
 .hud { position: absolute; z-index: 3; left: 26%; right: 26%; top: 60%; display: flex; flex-direction: column;
   align-items: center; gap: 6px; text-align: center; font-size: clamp(9px, 2cqi, 12px); color: var(--dim); }
@@ -210,6 +227,7 @@ select { min-width: 0; }
         <circle cx="50" cy="50" r="35.5" fill="url(#feltg)" stroke="#2b3125" stroke-width=".6"/>
         <circle cx="50" cy="50" r="27" fill="none" stroke="#2b3125" stroke-width=".25" stroke-dasharray="1 1.4"/>
         <line id="tracer" class="tracer" x1="50" y1="50" x2="50" y2="50" stroke="#c63a2c" stroke-width=".9" stroke-linecap="round"/>
+        <line id="trail" class="trail" x1="50" y1="50" x2="50" y2="50" stroke="#e2b65c" stroke-width=".6" stroke-linecap="round"/>
         <g id="gun" class="gun" transform="translate(50 46) rotate(0)">
           <rect x="-15" y="-1.9" width="10" height="3.8" rx="1.2" fill="#5a3e27"/>
           <rect x="-6" y="-1.5" width="7" height="3" fill="#2e2a24"/>
@@ -227,6 +245,7 @@ select { min-width: 0; }
         <div class="shells" id="shells"></div>
         <div class="count" id="count"></div>
       </div>
+      <div class="token" id="token"></div>
       <div class="stamp" id="stamp"></div>
       <div class="result" id="result" hidden></div>
     </div>
@@ -268,6 +287,20 @@ select { min-width: 0; }
   const ANGLE = { p0: 90, p1: 180, p2: 270, p3: 0 };
   const ITEM = { saw: "Saw", glass: "Glass", jammer: "Jammer", cigs: "Cigs", beer: "Beer", phone: "Phone",
                  adrenaline: "Adrenaline", inverter: "Inverter", remote: "Remote" };
+  // line icons on a 24 grid, drawn in currentColor
+  const ICON = {
+    saw: '<path d="M3 8h5v7H3z"/><path d="M8 9h13v3.5L8 15.5"/><path d="M9.5 15.2l1 1.6 1.2-2 1 1.6 1.2-2 1 1.5 1.2-1.9 1 1.4 1.2-1.8"/>',
+    glass: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L21 21"/><path d="M7.5 8.5a3 3 0 0 1 2.5-1.5"/>',
+    jammer: '<circle cx="7" cy="15" r="4"/><circle cx="17" cy="15" r="4"/><path d="M9.5 11.8C10 8 14 8 14.5 11.8"/>',
+    cigs: '<path d="M2 13h17v4H2z"/><path d="M7 13v4"/><path d="M21 13v4"/><path d="M18 10c0-2 2-2 2-4s-2-2-2-3"/>',
+    beer: '<path d="M5 8h10v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M15 10h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2"/><path d="M5 8c0-2.5 3-3 4-1.5 1-1.6 4-1.6 6 1.5"/><path d="M8.5 12v5M11.5 12v5"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/><path d="M9.5 6h5"/>',
+    adrenaline: '<path d="M14.5 3.5l6 6"/><path d="M17.5 6.5l-9.5 9.5-3-3 9.5-9.5"/><path d="M6.5 14.5L3 21M5 20l1.5-1.5"/><path d="M10.5 10.5l1.5 1.5M12.5 8.5l1.5 1.5"/>',
+    inverter: '<path d="M7 4v15M3.5 15.5L7 19l3.5-3.5"/><path d="M17 20V5M13.5 8.5L17 5l3.5 3.5"/>',
+    remote: '<rect x="8" y="7" width="8" height="14" rx="2"/><circle cx="12" cy="11.5" r="1.6"/><path d="M10.5 16h3"/><path d="M9 4.5a4.5 4.5 0 0 1 6 0M7 2.5a7.5 7.5 0 0 1 10 0"/>',
+  };
+  const svgOf = (k, cls = "") => `<svg ${cls ? `class="${cls}" ` : ""}viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || '<circle cx="12" cy="12" r="7"/>'}</svg>`;
+  const ico = (k) => svgOf(k, "ii");
   const ORD = (n) => n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -322,12 +355,13 @@ select { min-width: 0; }
       else if (self && ev.shell === "blank") res += ", keeps the turn";
       return [`${aim}: ${res}.`, `${self ? `${a} shoots self` : aim} · ${shellWord(ev.shell)}${ev.killed ? " · out" : ""}`];
     }
-    if (ev.kind === "item") return [`${a} ${itemResult(ev)}.`, `${a} ${ITEM[ev.item].toLowerCase()}`];
-    if (ev.kind === "steal") return [`${a} steals the ${ITEM[ev.item].toLowerCase()} from ${label(ev.victim)} and ${itemResult(ev)}.`,
-      `${a} steals ${ITEM[ev.item].toLowerCase()} from ${label(ev.victim)}`];
-    if (ev.kind === "jam") return [`${a} jams ${label(ev.target)}: they skip their next turn.`, `${a} jams ${label(ev.target)}`];
-    if (ev.kind === "steal_jam") return [`${a} steals the jammer from ${label(ev.victim)} and jams ${label(ev.target)}.`,
-      `${a} steals jammer, jams ${label(ev.target)}`];
+    const it = (k) => `${ico(k)}${ITEM[k].toLowerCase()}`;
+    if (ev.kind === "item") return [`${ico(ev.item)}${a} ${itemResult(ev)}.`, `${a} ${it(ev.item)}`];
+    if (ev.kind === "steal") return [`${ico("adrenaline")}${a} steals the ${it(ev.item)} from ${label(ev.victim)} and ${itemResult(ev)}.`,
+      `${a} steals ${it(ev.item)} from ${label(ev.victim)}`];
+    if (ev.kind === "jam") return [`${ico("jammer")}${a} jams ${label(ev.target)}: they skip their next turn.`, `${a} ${ico("jammer")}jams ${label(ev.target)}`];
+    if (ev.kind === "steal_jam") return [`${ico("adrenaline")}${a} steals the ${it("jammer")} from ${label(ev.victim)} and jams ${label(ev.target)}.`,
+      `${a} steals ${it("jammer")}, jams ${label(ev.target)}`];
     return [esc(ev.desc || ev.type), esc(ev.desc || ev.type)];
   }
 
@@ -340,12 +374,12 @@ select { min-width: 0; }
     if (hp === 0) chips.push(`<span class="chip warn">${g.places[seat] && fi === g.frames.length - 1 ? ORD(g.places[seat]) : "out"}</span>`);
     if (tbl.jammed[seat]) chips.push(`<span class="chip warn">jammed</span>`);
     if (tbl.turn === seat && seat !== actor && hp > 0) chips.push(`<span class="chip next">next</span>`);
-    for (const [k, n] of Object.entries(tbl.items[seat] || {}))
-      chips.push(`<span class="chip">${ITEM[k] || k}${n > 1 ? ` <b>${n}</b>` : ""}</span>`);
+    const items = Object.entries(tbl.items[seat] || {}).filter(([, n]) => n > 0).map(([k, n]) =>
+      `<span class="item" title="${ITEM[k] || k}${n > 1 ? " ×" + n : ""}">${svgOf(k)}${n > 1 ? `<b>${n}</b>` : ""}</span>`).join("");
     const algo = (data.players.find((p) => p.name === name) || {}).algo || "";
     const showAlgo = algo && algo.toLowerCase() !== name.toLowerCase();
     return `<div class="who"><span class="name">${esc(name)}</span><span class="sid">${seat}${showAlgo ? ` · ${esc(algo)}` : ""}</span></div>
-      <div class="hp" title="${hp} of ${g.hp_start} HP">${pips}</div><div class="tags">${chips.join("")}</div>`;
+      <div class="hp" title="${hp} of ${g.hp_start} HP">${pips}</div><div class="tags">${chips.join("")}</div>${items ? `<div class="items">${items}</div>` : ""}`;
   }
 
   function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
@@ -460,10 +494,40 @@ select { min-width: 0; }
         replay(fl, "on");
         replay($("seat-" + act.target), "hit");
       }
-    } else if (animate && f.events.some((e) => e.type === "skip" || e.kind === "jam" || e.kind === "steal_jam")) {
+    } else if (animate && act && ["item", "steal", "jam", "steal_jam"].includes(act.kind)) {
+      itemFx(act);
+    } else if (animate && f.events.some((e) => e.type === "skip")) {
       const st = $("stamp"); st.textContent = "JAMMED"; st.style.color = "var(--bulb)"; replay(st, "on");
     } else if (animate && fi > 0 && f.events.some((e) => e.type === "reload")) {
       const st = $("stamp"); st.textContent = "RELOAD"; st.style.color = "var(--bone)"; replay(st, "on");
+    }
+  }
+
+  // the item as a tile on the table: a stolen one travels victim -> thief, then pops as it is used
+  function itemFx(act) {
+    const g = game(), k = act.item || "jammer", stolen = act.kind === "steal" || act.kind === "steal_jam";
+    const tok = $("token"), sp = +$("speed").value;
+    tok.innerHTML = svgOf(k);
+    tok.style.setProperty("--tc", colorOf(g.seats[act.actor]));
+    tok.getAnimations().forEach((a) => a.cancel());
+    const [ax, ay] = ANCHOR[act.actor];
+    const pt = (x, y, sc, o) => ({ left: x + "%", top: y + "%", transform: `translate(-50%, -50%) scale(${sc})`, opacity: o });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (stolen) {
+      const [vx, vy] = ANCHOR[act.victim];
+      replay($("seat-" + act.victim), "robbed");
+      const tr = $("trail");
+      tr.setAttribute("x1", vx); tr.setAttribute("y1", vy); tr.setAttribute("x2", ax); tr.setAttribute("y2", ay);
+      tr.animate([{ opacity: 0 }, { opacity: .8, offset: .2 }, { opacity: .8, offset: .7 }, { opacity: 0 }], { duration: 1500 / sp });
+      tok.animate([pt(vx, vy, .6, 0), pt(vx, vy, 1.15, 1), pt(ax, ay, 1, 1, ), pt(ax, ay, 1.6, 0)],
+        { duration: 1500 / sp, easing: "ease-in-out", fill: "forwards" }).finished.catch(() => {});
+    } else {
+      tok.animate([pt(ax, ay, .6, 0), pt(ax + (50 - ax) * .35, ay + (44 - ay) * .35, 1.2, 1), pt(ax + (50 - ax) * .35, ay + (44 - ay) * .35, 1.2, 1), pt(ax + (50 - ax) * .35, ay + (44 - ay) * .35, 1.7, 0)],
+        { duration: 1100 / sp, easing: "ease-out", fill: "forwards" }).finished.catch(() => {});
+    }
+    if (act.kind === "jam" || act.kind === "steal_jam") {
+      const st = $("stamp"); st.textContent = "JAMMED"; st.style.color = "var(--bulb)";
+      setTimeout(() => replay(st, "on"), (stolen ? 1100 : 600) / sp);
     }
   }
 
@@ -500,7 +564,9 @@ select { min-width: 0; }
   function delay() {
     const f = game().frames[fi + 1];
     const shot = f && f.events.some((e) => e.kind === "shoot");
-    return (shot ? 2000 : 950) / +$("speed").value;
+    const kind = f && (f.events.find((e) => e.type === "action") || {}).kind;
+    const ms = shot ? 2000 : kind === "steal" || kind === "steal_jam" ? 1900 : kind === "item" || kind === "jam" ? 1400 : 950;
+    return ms / +$("speed").value;
   }
   function stop() { playing = false; clearTimeout(timer); $("play").textContent = "Play"; }
   function tick() {
