@@ -30,10 +30,10 @@ from marl.types import Transition
 
 
 def seat_tags(seating):
-    """Reset options telling each seat who sits where: the policy's `tag` if it has one,
-    else its algo ("ppo", "dqn", "random", ...); frozen = not learning."""
+    """Reset options telling each seat who sits where: the policy's `tag` if it sets one (None =
+    no name, e.g. the random bot), else its algo ("ppo", "dqn", ...); frozen = not learning."""
     return {
-        "tags": {s: getattr(p, "tag", None) or getattr(p, "algo", None) for s, p in seating.items()},
+        "tags": {s: p.tag if hasattr(p, "tag") else getattr(p, "algo", None) for s, p in seating.items()},
         "frozen": {s: not getattr(p, "learning", False) for s, p in seating.items()},
     }
 

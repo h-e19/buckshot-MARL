@@ -66,7 +66,8 @@ MEMORY_PER_SEAT = 4
 MEMORY_OBS = (SEATS - 1) * MEMORY_PER_SEAT
 # Who sits in a seat. Append new types in a spare slot so the observation size
 # stays the same; renaming or reordering breaks every checkpoint.
-TAG_NAMES = ["ppo", "dqn", "nfsp", "bully", "random", "heuristic", "tit_for_tat", "kingslayer"]
+TAG_NAMES = ["ppo", "dqn", "nfsp", "bully", "survivor", "heuristic", "tit_for_tat", "kingslayer"]
+# A seat whose tag is None (the random bot) gets no name, only its frozen bit.
 TAG_PER_SEAT = len(TAG_NAMES) + 1  # + frozen bit
 TAG_OBS = (SEATS - 1) * TAG_PER_SEAT
 BASE_OBS = SEATS * PER_PLAYER_OBS + 5 + MAX_SHELLS  # 65: the table as it is now
@@ -179,15 +180,14 @@ class BuckshotMPEnv(AECEnv):
                   tags={s: list(t) for s, t in self.tags.items()})
 
     def _read_tags(self, options):
-        """seat -> (tag name, frozen) from reset options; seats without a tag are left out."""
+        """seat -> (tag name or None, frozen) from reset options; seats not in `tags` are left out.
+        A tag of None (the random bot) sets only the frozen bit."""
         tags, frozen = options.get("tags") or {}, options.get("frozen") or {}
         out = {}
         for s, name in tags.items():
             if s not in self.possible_agents:
                 raise ValueError(f"tag for {s!r}, which is not a player seat at this table")
-            if name is None:
-                continue
-            if name not in TAG_NAMES:
+            if name is not None and name not in TAG_NAMES:
                 raise ValueError(f"unknown tag {name!r}; add it to TAG_NAMES in a spare slot")
             out[s] = (name, bool(frozen.get(s, False)))
         return out
@@ -503,7 +503,8 @@ class BuckshotMPEnv(AECEnv):
             t = np.zeros(TAG_PER_SEAT)
             if x in self.tags:
                 name, frozen = self.tags[x]
-                t[TAG_NAMES.index(name)] = 1.0
+                if name is not None:
+                    t[TAG_NAMES.index(name)] = 1.0
                 t[-1] = float(frozen)
             tags += list(t)
         memory = np.minimum(memory, OBS_HIGH)

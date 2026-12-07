@@ -14,7 +14,7 @@ from marl import bot_eval, cotrain  # noqa: E402
 from marl.checkpoint import load_checkpoint, save_checkpoint  # noqa: E402
 from marl.league import League  # noqa: E402
 from marl.policies.bots import (BullyPolicy, HeuristicPlusPolicy, KingslayerPolicy,  # noqa: E402
-                                RandomPolicy)
+                                RandomPolicy, SurvivorPolicy, TitForTatPolicy)
 from marl.runner import Runner  # noqa: E402
 from marl.train import make_agent  # noqa: E402
 from marl.types import env_dims  # noqa: E402
@@ -134,7 +134,8 @@ def test_runner_keeps_events_only_when_asked():
 
 
 # ------------------------------------------------------------ bots
-@pytest.mark.parametrize("cls,tag", [(BullyPolicy, "bully"), (KingslayerPolicy, "kingslayer")])
+@pytest.mark.parametrize("cls,tag", [(BullyPolicy, "bully"), (KingslayerPolicy, "kingslayer"),
+                                     (SurvivorPolicy, "survivor"), (TitForTatPolicy, "tit_for_tat")])
 def test_personality_bots_registered_tagged_and_roundtrip(tmp_path, cls, tag):
     pol = cls()
     assert pol.algo == tag and pol.tag == tag and tag in B.TAG_NAMES
@@ -166,7 +167,7 @@ def test_bully_and_kingslayer_pick_opposite_ends():
 
 
 def test_personality_bots_always_legal():
-    pols = [BullyPolicy(), KingslayerPolicy(), HeuristicPlusPolicy(), BullyPolicy(name="bully2")]
+    pols = [BullyPolicy(), KingslayerPolicy(), SurvivorPolicy(), TitForTatPolicy()]
     r = Runner(pols, n_games=16, seed=3)
     for _ in range(400):
         for g in range(len(r.envs)):
@@ -187,3 +188,15 @@ def test_bot_eval_reports_every_bot_kind(tmp_path):
     for metric in ("grudge", "retaliation"):
         for v, n in row[metric].values():
             assert v >= 0 and n > 0
+
+
+def test_random_seats_show_only_the_frozen_bit():
+    """Slot 4 went to survivor: a random seat carries no name, but still its frozen bit."""
+    from marl.runner import seat_tags
+    env = B.BuckshotMPEnv()
+    env.reset(seed=0, options=seat_tags({"p0": RandomPolicy(), "p1": SurvivorPolicy(),
+                                         "p2": RandomPolicy(name="r2"), "p3": RandomPolicy(name="r3")}))
+    tags = env.observe("p3")["observation"][B.OBS_V2 + B.MEMORY_OBS:]
+    p0, p1 = tags[:B.TAG_PER_SEAT], tags[B.TAG_PER_SEAT:2 * B.TAG_PER_SEAT]   # +1 and +2 from p3
+    assert p0[:-1].sum() == 0 and p0[-1] == 1
+    assert p1[B.TAG_NAMES.index("survivor")] == 1 and p1[-1] == 1

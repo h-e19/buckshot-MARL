@@ -27,8 +27,8 @@ max_steps = 500
 [league]
 latest = 0.7               # the learners (spread to even out their move budgets)
 past = 0.1                 # frozen snapshots of any learner
-bot = 0.2                  # 4 bots, ~5% of seats each: enough to learn a reply to each behaviour
-bots = ["heuristic_plus", "tit_for_tat", "bully", "kingslayer"]   # all strong; each in its own tag slot
+bot = 0.2                  # 5 bots, ~4% of seats each: enough to learn a reply to each behaviour
+bots = ["heuristic_plus", "tit_for_tat", "bully", "kingslayer", "survivor"]   # all strong; each in its own tag slot
 snapshot_every = 250_000   # every learner is frozen into the pool this often
 max_snapshots = 30         # shared by all learners: ~10 each
 balance_chunk = 200_000    # a learner this far behind the mean is seated twice as often

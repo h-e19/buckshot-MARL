@@ -110,7 +110,7 @@ def test_mixed_table_is_tagged_and_selfplay_is_not():
     others = [RandomPolicy(name=f"bot{i}", seed=i) for i in range(3)]
     _, out, _ = collect([learner] + others, ticks=200)
     for t in out["learner"][:50]:
-        assert sorted(tags_seen(t.obs)) == [("random", True)] * 3
+        assert sorted(tags_seen(t.obs)) == [(None, True)] * 3   # random bots: no name, frozen bit only
 
     _, out, _ = collect([learning_random("self", 1)], ticks=200)
     assert not any(t.obs[-B.TAG_OBS:].any() for t in out["self"])
@@ -120,5 +120,5 @@ def test_learning_copies_are_tagged_unfrozen():
     a = learning_random("a", 1)
     _, out, _ = collect([a, a, RandomPolicy(name="r1", seed=2), RandomPolicy(name="r2", seed=3)], ticks=300)
     seen = {tuple(sorted(tags_seen(t.obs))) for t in out["a"]}
-    # "a" is a RandomPolicy whose algo is "random"; it learns, so its copy is not frozen
-    assert seen == {(("random", False), ("random", True), ("random", True))}
+    # "a" is a RandomPolicy (tag None: no name); it learns, so its copy is not frozen
+    assert seen == {((None, False), (None, True), (None, True))}
