@@ -48,12 +48,17 @@ class League:
         self.pool: list[Policy] = []
         self.rng = np.random.default_rng(seed)
         self.counts = Counter()  # seats filled per kind since the last stats()
+        # Chance of each learner when a seat goes to "latest" (None = uniform). Co-training
+        # (marl/cotrain.py) sets it every game to even out move budgets; 0 benches a learner.
+        self.learner_weights = None
 
     @classmethod
     def from_config(cls, cfg: dict, learners, seed=0):
         """Build from a config's [league] table; a missing table means self-play with no bots."""
-        from marl.policies.bots import HeuristicPolicy, RandomPolicy, TitForTatPolicy
-        makers = {"heuristic": HeuristicPolicy, "tit_for_tat": TitForTatPolicy,
+        from marl.policies.bots import (BullyPolicy, HeuristicPlusPolicy, HeuristicPolicy, KingslayerPolicy,
+                                        RandomPolicy, TitForTatPolicy)
+        makers = {"heuristic": HeuristicPolicy, "heuristic_plus": HeuristicPlusPolicy,
+                  "tit_for_tat": TitForTatPolicy, "bully": BullyPolicy, "kingslayer": KingslayerPolicy,
                   "random": lambda: RandomPolicy(seed=seed)}
         bots = [makers[b]() for b in cfg.get("bots", ["heuristic"])]
         league = cls(learners, bots, latest=cfg.get("latest", 1.0), past=cfg.get("past", 0.0),
@@ -92,7 +97,18 @@ class League:
             picks[self.rng.integers(len(picks))] = "latest"
         self.counts.update(picks)
         source = {"latest": self.learners, "past": self.pool, "bot": self.bots}
-        return {s: source[k][self.rng.integers(len(source[k]))] for s, k in zip(seats, picks)}
+        w = self.learner_weights
+        if w is not None:
+            w = np.asarray(w, dtype=float)
+            if len(w) != len(self.learners) or w.min() < 0 or w.sum() <= 0:
+                raise ValueError(f"learner_weights must be {len(self.learners)} non-negative numbers, got {w}")
+            w = w / w.sum()
+
+        def pick(k):
+            if k == "latest" and w is not None:
+                return self.learners[self.rng.choice(len(self.learners), p=w)]
+            return source[k][self.rng.integers(len(source[k]))]
+        return {s: pick(k) for s, k in zip(seats, picks)}
 
     def stats(self) -> dict[str, float]:
         """Share of seats filled by each kind since the last call, and the pool size, for the training log."""

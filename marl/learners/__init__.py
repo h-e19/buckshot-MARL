@@ -1,1 +1,1 @@
-"""Learners: ppo.py (lane B); dqn.py, nfsp.py, rainbow.py (lane C)."""
+"""Learners: ppo.py (lane B); dqn.py, nfsp.py (lane C)."""

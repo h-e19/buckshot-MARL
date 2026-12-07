@@ -1,0 +1,48 @@
+{
+  "run": {
+    "algo": "ppo",
+    "laptop": "lap1",
+    "seed": 1,
+    "total_moves": 30000000,
+    "threads": 4,
+    "store": "C:/Users/hamza/Documents/buckshot-MARL/runs",
+    "checkpoint_every": 1000000,
+    "eval_every": 500000,
+    "eval_games": 400,
+    "wandb": false,
+    "wandb_project": "buckshot-marl",
+    "name": "lap1-ppo148-s1"
+  },
+  "env": {
+    "n_players": 4,
+    "n_games": 64,
+    "max_steps": 500
+  },
+  "league": {
+    "latest": 0.5,
+    "past": 0.4,
+    "bot": 0.1,
+    "bots": [
+      "heuristic"
+    ],
+    "snapshot_every": 250000,
+    "max_snapshots": 20,
+    "checkpoints": []
+  },
+  "ppo": {
+    "hidden": [
+      256,
+      256
+    ],
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "epochs": 4,
+    "minibatch": 1024,
+    "rollout": 8192,
+    "vf_coef": 0.5,
+    "ent_coef": 0.01,
+    "max_grad_norm": 0.5
+  }
+}
