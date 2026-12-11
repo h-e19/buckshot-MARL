@@ -305,6 +305,7 @@ svg text { font-family: var(--font-body); }
       <ol class="log" id="log"></ol>
     </div>
     <p class="note">Seats go clockwise from the bottom; the arrows round the table show which way turns run.
+      Shells someone has looked at (glass, phone) stay face up, marked with an eye, until they leave the gun.
       "Chance live" is what the shooter could work out from the shells counted so far and anything it had
       peeked at; the hidden shells are only shown when you ask.</p>
   </aside>
@@ -340,7 +341,7 @@ svg text { font-family: var(--font-body); }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  let data = null, gi = 0, fi = 0, timer = null, playing = false, gunDeg = 0, pending = [];
+  let data = null, gi = 0, fi = 0, timer = null, playing = false, gunDeg = 0, pending = [], known = [];
 
   try {
     const raw = $("replay-data").textContent.trim();
@@ -507,15 +508,33 @@ svg text { font-family: var(--font-body); }
     }
   }
 
-  function drawShells(tbl, peek) {
+  // Which shells of the current load someone has seen (glass, phone), as indices into each frame's
+  // shells list; they stay known until fired or racked, and a reload forgets them.
+  function knownShells(g) {
+    let loadLen = g.frames[0].table.shells.length, seen = new Set();
+    return g.frames.map((f) => {
+      const n = f.table.shells.length;
+      for (const e of f.events) {
+        if (e.type === "reload") { seen = new Set(); loadLen = n; }
+        if (e.type === "action" && (e.item === "glass" || e.item === "phone") && e.revealed)
+          for (const k of Object.keys(e.revealed)) seen.add(loadLen - n + +k);
+      }
+      const out = new Set();
+      for (const a of seen) { const i = a - (loadLen - n); if (i >= 0 && i < n) out.add(i); }
+      return out;
+    });
+  }
+
+  function drawShells(tbl, known) {
     const reveal = $("reveal").checked, root = $("shells");
+    const settled = tbl.shells.length > 0 && (tbl.live === 0 || tbl.blank === 0);   // the counts give it away
     root.innerHTML = "";
     tbl.shells.forEach((s, i) => {
-      const seen = reveal || (peek && i in peek);
+      const seen = reveal || settled || known.has(i);
       const kind = seen ? (s ? "live" : "blank") : "hidden";
       const g = el("g", { transform: `translate(${i * 32} 0)` }, shellSVG(kind));
       if (i === 0) g.insertAdjacentHTML("beforeend", `<rect x="-4" y="-4" width="32" height="66" rx="7" fill="none" stroke="#e2b65c" stroke-width="2"/>`);
-      if (peek && i in peek) g.insertAdjacentHTML("beforeend",
+      if (known.has(i)) g.insertAdjacentHTML("beforeend",
         `<g transform="translate(12 -8)"><ellipse rx="10" ry="6" fill="#0c0e0a" stroke="#e2b65c" stroke-width="2"/><circle r="3" fill="#e2b65c"/></g>`);
       root.appendChild(g);
     });
@@ -656,10 +675,12 @@ svg text { font-family: var(--font-body); }
     drawTiles(tbl);
     drawDir(tbl.cw);
     drawFlags(tbl);
-    let peek = null;
-    if (animate && act && (act.item === "glass" || act.item === "phone") && act.revealed && Object.keys(act.revealed).length) peek = act.revealed;
-    drawShells(tbl, peek);
-    if (peek) later(2000, () => drawShells(tbl, null));
+    drawShells(tbl, known[fi]);
+    if (animate && act && (act.item === "glass" || act.item === "phone") && act.revealed)
+      for (const k of Object.keys(act.revealed)) {
+        const sh = $("shells").children[+k];
+        if (sh) sh.animate([{ opacity: .2 }, { opacity: 1 }, { opacity: .4 }, { opacity: 1 }], { duration: reduced ? 1 : 900, delay: 400 });
+      }
     $("moveNo").textContent = act ? `MOVE ${act.t}` : fi === 0 ? "DEAL" : "";
     const loads = g.frames.slice(0, fi + 1).reduce((n, fr) => n + fr.events.filter((e) => e.type === "reload").length, 0);
     $("loadNo").textContent = `LOAD ${Math.max(1, loads)}`;
@@ -788,6 +809,7 @@ svg text { font-family: var(--font-body); }
   function buildGame() {
     const g = game();
     fi = 0;
+    known = knownShells(g);
     buildSeats();
     buildChart();
     $("scrub").max = g.frames.length - 1;
