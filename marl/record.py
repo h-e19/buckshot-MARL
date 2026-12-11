@@ -2,8 +2,10 @@
 
     python -m marl.record PLAYER ... [--games 20] [--seed 0] [--out runs/replay.html]
 
-A PLAYER is a checkpoint folder, a bot ("random", "heuristic"), or either with
-a display name in front: "PPO=path/to/ckpt". Seating follows evaluate.schedule,
+A PLAYER is a checkpoint folder, a bot ("random", "heuristic", or any bot of
+marl.bot_eval: "heuristic_plus", "tit_for_tat", "bully", ...), or either with a
+display name in front: "PPO=path/to/ckpt". --live tags checkpoints as unfrozen
+learners, as at a co-training table (they still do not learn). Seating follows evaluate.schedule,
 so every lineup is played in every seat rotation. Nobody explores or learns.
 
 Each game is saved move by move: the table after every move (HP, items, the
@@ -36,15 +38,32 @@ VIEWER = os.path.join(os.path.dirname(__file__), "replay_viewer.html")
 BOTS = {"random": lambda seed: RandomPolicy(seed=seed), "heuristic": lambda seed: HeuristicPolicy()}
 
 
-def load(specs, seed=0):
-    """Players from specs ("NAME=PATH", "PATH", "heuristic", ...), each with a unique name."""
+def _bot(name, seed):
+    if name in BOTS:
+        return BOTS[name](seed)
+    from marl.bot_eval import make_bots
+    return make_bots([name])[0]
+
+
+def _is_bot(spec):
+    return not os.path.exists(spec)
+
+
+def load(specs, seed=0, live=False):
+    """Players from specs ("NAME=PATH", "PATH", "heuristic", ...), each with a unique name.
+    live=True tags checkpoints as unfrozen learners (as in co-training); nobody learns either way."""
     obs_dim, n_actions = env_dims(B.BuckshotMPEnv())
     named = [s.split("=", 1) if "=" in s else (None, s) for s in specs]
-    paths = [p for _, p in named if p not in BOTS]
+    paths = [p for _, p in named if not _is_bot(p)]
     from_disk = iter(load_players(paths, obs_dim, n_actions))
     players = []
     for name, p in named:
-        pol = BOTS[p](seed) if p in BOTS else next(from_disk)
+        if _is_bot(p):
+            pol = _bot(p, seed)
+        else:
+            pol = next(from_disk)
+            if live:
+                pol.frozen_tag = False
         if name:
             pol.name = name
         players.append(pol)
@@ -128,8 +147,9 @@ def main():
     ap.add_argument("--players", dest="n_players", type=int, default=4)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="runs/replay.html")
+    ap.add_argument("--live", action="store_true", help="tag checkpoints as unfrozen learners, as in co-training")
     args = ap.parse_args()
-    data = record(load(args.players, args.seed), args.games, args.seed, args.n_players)
+    data = record(load(args.players, args.seed, args.live), args.games, args.seed, args.n_players)
     write(data, args.out)
     frames = sum(len(g["frames"]) for g in data["games"])
     print(f"{len(data['games'])} games, {frames} frames -> {args.out}")
