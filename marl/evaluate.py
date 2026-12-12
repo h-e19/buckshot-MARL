@@ -28,6 +28,7 @@ import buckshot_env as B
 import marl.learners.dqn  # noqa: F401  (registers "dqn")
 import marl.learners.nfsp  # noqa: F401  (registers "nfsp" so load_checkpoint can rebuild NFSP checkpoints)
 import marl.learners.ppo  # noqa: F401  (registers "ppo" so load_checkpoint can rebuild PPO checkpoints)
+import marl.learners.rainbow  # noqa: F401  (registers "rainbow")
 from marl.checkpoint import load_checkpoint, read_meta
 from marl.policies.bots import HeuristicPolicy, RandomPolicy
 from marl.types import env_dims

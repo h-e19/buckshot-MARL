@@ -8,7 +8,7 @@ one, the learning policy owns every seat. Logs to stdout and
 <store>/<run>/log.jsonl, and to W&B when run.wandb = true. Checkpoints go to
 <store>/<run>/ckpt/ in the shared format (marl/checkpoint.py).
 
-New algos plug in through make_agent() (ppo, dqn, nfsp so far).
+New algos plug in through make_agent() (ppo, dqn, nfsp, rainbow so far).
 """
 import argparse
 import json
@@ -45,6 +45,11 @@ def make_agent(algo, name, obs_dim, n_actions, cfg, seed=0):
                          frozen_epsilon=cfg.get("eps_end", 0.05), seed=seed,
                          eta=cfg.get("eta", 0.1), eval_mode=cfg.get("eval_mode", "sample"))
         return pol, NFSPLearner(pol, **{**cfg, "seed": seed})
+    if algo == "rainbow":
+        from marl.learners.rainbow import DEFAULTS, RainbowLearner, RainbowPolicy
+        arch = {k: cfg.get(k, DEFAULTS[k]) for k in ("hidden", "atoms", "v_min", "v_max", "noise_std")}
+        pol = RainbowPolicy(name, obs_dim, n_actions, **arch, seed=seed)
+        return pol, RainbowLearner(pol, **{**cfg, "seed": seed})
     raise ValueError(f"unknown algo {algo!r}")
 
 

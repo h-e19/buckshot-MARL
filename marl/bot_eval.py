@@ -37,6 +37,7 @@ import buckshot_env as B
 import marl.learners.dqn  # noqa: F401  (registers the algos so checkpoints load)
 import marl.learners.nfsp  # noqa: F401
 import marl.learners.ppo  # noqa: F401
+import marl.learners.rainbow  # noqa: F401
 from marl.checkpoint import META, load_checkpoint
 from marl.league import League
 from marl.runner import Runner
